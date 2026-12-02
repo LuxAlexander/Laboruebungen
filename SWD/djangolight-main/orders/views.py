@@ -101,11 +101,14 @@ def add_seat(request: HttpRequest, catalog: MatchCatalog = Provide["match_catalo
         raise Http404("Seat does not exist for this stadium")
     seat = seats[0]
 
-    if seat.id in tickets.taken_seat_ids(match, seat.sector_id):
+    basket = Basket.load(request.session)
+    if basket.match_id == match.id and seat.id in basket.seat_ids:  # second click deselects the seat
+        basket.remove(seat.id)
+    elif seat.id in tickets.taken_seat_ids(match, seat.sector_id):
         messages.error(request, f"Seat {seat.label} is not available any more.")
     else:
         try:
-            Basket.load(request.session).add(match.id, seat.id)
+            basket.add(match.id, seat.id)
         except TicketingError as e:
             messages.error(request, str(e))
     return redirect(reverse("orders:match_detail", args=[match.id], query={"sector": sector.id, "row": seat.row}))

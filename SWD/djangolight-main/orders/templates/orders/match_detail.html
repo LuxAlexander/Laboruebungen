@@ -57,7 +57,7 @@
           {% for seat in row.seats %}
             <button type="submit" class="matchday-seat" name="seat_id" value="{{ seat.id }}"
                     data-seat="{{ seat.number }}" data-state="{{ seat.state }}" aria-label="Seat {{ seat.number }}, {{ seat.state }}"
-                    {% if seat.state != 'available' %}disabled{% endif %}>{{ seat.number }}{% if seat.state == 'sold' %}<span aria-hidden="true">×</span>{% endif %}</button>
+                    {% if seat.state == 'sold' or seat.state == 'reserved' %}disabled{% endif %}>{{ seat.number }}{% if seat.state == 'sold' %}<span aria-hidden="true">×</span>{% endif %}</button>
           {% endfor %}
         </form>
       {% elif row_block %}
