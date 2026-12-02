@@ -1,5 +1,7 @@
 {% extends 'core/base.html' %}
+{% load static %}
 {% block title %}Matches · FC ITS Ticketing{% endblock %}
+{% block head %}<link href="{% static 'css/matchday.css' %}" rel="stylesheet">{% endblock %}
 
 {% block content %}
 <h1 class="h3 mb-1">Upcoming matches</h1>
@@ -8,13 +10,14 @@
 {% if matches %}
   <div class="list-group shadow-sm">
     {% for match in matches %}
-      <a class="list-group-item list-group-item-action d-flex justify-content-between align-items-center"
+      <a class="list-group-item list-group-item-action fixture-list-item"
          href="{% url 'orders:match_detail' match.id %}">
+        {% include 'orders/fixture_crests.html' %}
         <div>
           <div class="fw-semibold">{{ match.home_team }} vs {{ match.away_team }}</div>
           <div class="small text-body-secondary">{{ match.competition_name }} · {{ match.stadium_name }}</div>
         </div>
-        <div class="text-end">
+        <div class="fixture-list-time">
           <div>{{ match.kickoff|date:"D d.m.Y H:i" }}</div>
           {% if match.status == "active" %}<span class="badge text-bg-success">gates open</span>{% endif %}
         </div>

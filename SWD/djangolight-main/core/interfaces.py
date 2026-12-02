@@ -1,9 +1,11 @@
+from collections.abc import Iterator
 from datetime import date
 from decimal import Decimal
 from typing import Optional, Protocol, runtime_checkable
 
 from core.domain import (CustomerInfo, EntryResult, GateInfo, MatchInfo, MatchStatisticsInfo, PaymentRequest, SeatInfo,
                          SectorInfo, TicketInfo, UtilisationReport)
+from core.enums import TicketStatus
 
 """
 The interfaces at the seams between the apps. They are Protocols (PEP 544): an adapter satisfies an interface by
@@ -33,6 +35,9 @@ class MatchCatalog(Protocol):
 
     def rows(self, sector_id: int) -> list[int]: ...
 
+    def seat_coordinates(self, stadium_id: int) -> Iterator[tuple[int, int, int, int]]:
+        """Yield sector ID, row number, seat number and seat ID in seating order."""
+
     def seats(self, sector_id: int, row: Optional[int] = None) -> list[SeatInfo]: ...
 
     def get_seats(self, seat_ids: list[int]) -> list[SeatInfo]: ...
@@ -49,6 +54,8 @@ class Tickets(Protocol):
         """Seats with a sold/reserved single ticket for the match or a season ticket for its competition."""
 
     def taken_count_by_sector(self, match: MatchInfo) -> dict[int, int]: ...
+
+    def occupied_seat_states(self, match: MatchInfo) -> dict[int, TicketStatus]: ...
 
     def price(self, sector: SectorInfo, match: MatchInfo) -> Decimal:
         """Raises MatchNotOnSale when no price is defined for the sector category and competition type."""

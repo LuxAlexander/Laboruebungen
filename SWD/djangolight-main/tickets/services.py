@@ -40,6 +40,15 @@ class TicketService:
                 .values("seat__sector_id").annotate(n=Count("id")))
         return {row["seat__sector_id"]: row["n"] for row in rows}
 
+    def occupied_seat_states(self, match: MatchInfo) -> dict[int, TicketStatus]:
+        states: dict[int, TicketStatus] = {}
+        tickets = Ticket.objects.occupying(match.id, match.competition_id).filter(
+            seat__sector__stadium_id=match.stadium_id)
+        for seat_id, status in tickets.values_list("seat_id", "status"):
+            if states.get(seat_id) != TicketStatus.SOLD:
+                states[seat_id] = TicketStatus(status)
+        return states
+
     def price(self, sector: SectorInfo, match: MatchInfo) -> Decimal:
         rule = PriceRule.objects.filter(category=sector.category, competition_type=match.competition_type).first()
         if rule is None:

@@ -12,6 +12,7 @@ from core.interfaces import MatchCatalog, Tickets
 
 from .basket import MAX_TICKETS_PER_PERSON, Basket
 from .logging import logger
+from .seating import stadium_seating
 from .services import MAX_ANONYMOUS_ONLINE, OrderService
 
 SESSION_ORDERS = "my_order_ids"  # orders placed in this session (lets anonymous buyers see their confirmation)
@@ -49,32 +50,35 @@ def match_detail(request: HttpRequest, match_id: int, catalog: MatchCatalog = Pr
     if match is None:
         raise Http404("Match does not exist")
 
+    basket = Basket.load(request.session)
+    selected_ids = basket.seat_ids if basket.match_id == match.id else []
     try:
-        taken_per_sector = tickets.taken_count_by_sector(match)
-        sectors = [{"sector": s, "free": s.capacity - taken_per_sector.get(s.id, 0), "price": tickets.price(s, match)}
-                   for s in catalog.sectors(match.stadium_id)]
+        sectors, map_data = stadium_seating(catalog, tickets, match, set(selected_ids))
     except TicketingError as e:  # no price defined for this competition
         messages.error(request, str(e))
         return redirect("orders:match_list")
 
-    sector = catalog.get_sector(_int(request.GET.get("sector"))) if request.GET.get("sector") else None
-    rows, seats = [], []
-    row = _int(request.GET.get("row"))
-    if sector and sector.stadium_id == match.stadium_id:
-        rows = catalog.rows(sector.id)
-        row = row if row in rows else (rows[0] if rows else None)
-        taken = tickets.taken_seat_ids(match, sector.id)
-        seats = [{"seat": seat, "free": seat.id not in taken} for seat in catalog.seats(sector.id, row)]
-
-    basket = Basket.load(request.session)
+    sector_id = _int(request.GET.get("sector"))
+    sector = next((s for s in sectors if s["sector"].id == sector_id), None)
+    block_number = _int(request.GET.get("block"))
+    row_number = _int(request.GET.get("row"))
+    block, row = None, None
+    if sector:
+        for candidate in sector["blocks"]:
+            row = next((r for r in candidate["rows"] if r["number"] == row_number), None)
+            if row:
+                block = candidate
+                break
+        if not block:
+            block = next((b for b in sector["blocks"] if b["first"] == block_number), None)
     context = {
         "match": match,
         "sectors": sectors,
         "sector": sector,
-        "rows": rows,
+        "row_block": block,
         "row": row,
-        "seats": seats,
-        "selected_ids": basket.seat_ids if basket.match_id == match.id else [],
+        "map_data": map_data,
+        "selected_ids": selected_ids,
     }
     return render(request, "orders/match_detail.html", context)
 
@@ -84,19 +88,27 @@ def match_detail(request: HttpRequest, match_id: int, catalog: MatchCatalog = Pr
 def add_seat(request: HttpRequest, catalog: MatchCatalog = Provide["match_catalog"],
              tickets: Tickets = Provide["ticket_service"]) -> HttpResponse:
     match = catalog.get_match(_int(request.POST.get("match_id")))
+    if match is None:
+        raise Http404("Match does not exist")
     seat_id = _int(request.POST.get("seat_id"))
     seats = catalog.get_seats([seat_id]) if seat_id else []
-    if match is None or not seats:
-        raise Http404("Match or seat does not exist")
+    if not seat_id:
+        sector_id, row, number = (_int(request.POST.get(k)) for k in ("sector", "row", "number"))
+        if sector_id and row and number:
+            seats = [s for s in catalog.seats(sector_id, row) if s.number == number]
+    sector = catalog.get_sector(seats[0].sector_id) if seats else None
+    if not sector or sector.stadium_id != match.stadium_id:
+        raise Http404("Seat does not exist for this stadium")
+    seat = seats[0]
 
-    if seat_id in tickets.taken_seat_ids(match, seats[0].sector_id):
-        messages.error(request, f"Seat {seats[0].label} is not available any more.")
+    if seat.id in tickets.taken_seat_ids(match, seat.sector_id):
+        messages.error(request, f"Seat {seat.label} is not available any more.")
     else:
         try:
-            Basket.load(request.session).add(match.id, seat_id)
+            Basket.load(request.session).add(match.id, seat.id)
         except TicketingError as e:
             messages.error(request, str(e))
-    return redirect(request.META.get("HTTP_REFERER") or reverse("orders:match_detail", args=[match.id]))
+    return redirect(reverse("orders:match_detail", args=[match.id], query={"sector": sector.id, "row": seat.row}))
 
 
 @require_POST

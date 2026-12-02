@@ -1,0 +1,9 @@
+{% load club_crests %}
+<span class="fixture-crests" aria-hidden="true">
+  {% with crest=match.home_team|club_crest %}
+    <span class="fixture-crest">{% if crest %}<img src="{{ crest }}" alt="" width="36" height="36">{% else %}{{ match.home_team|club_initials }}{% endif %}</span>
+  {% endwith %}
+  {% with crest=match.away_team|club_crest %}
+    <span class="fixture-crest">{% if crest %}<img src="{{ crest }}" alt="" width="36" height="36">{% else %}{{ match.away_team|club_initials }}{% endif %}</span>
+  {% endwith %}
+</span>

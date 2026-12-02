@@ -1,59 +1,106 @@
 {% extends 'core/base.html' %}
+{% load static %}
 {% block title %}{{ match }} · FC ITS Ticketing{% endblock %}
+{% block head %}
+  <link href="{% static 'css/matchday.css' %}" rel="stylesheet">
+  <script src="{% static 'js/matchday.js' %}" defer></script>
+{% endblock %}
 
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-3">
-  <div>
-    <h1 class="h3 mb-1">{{ match.home_team }} vs {{ match.away_team }}</h1>
-    <p class="text-body-secondary mb-0">{{ match.competition_name }} · {{ match.kickoff|date:"D d.m.Y H:i" }} · {{ match.stadium_name }}</p>
-  </div>
-  <a class="btn btn-primary" href="{% url 'orders:basket_overview' %}">
-    <i class="bi bi-ticket-perforated"></i> Selected seats <span class="badge text-bg-light">{{ selected_ids|length }}</span>
-  </a>
-</div>
-
-<h2 class="h5">1. Sector</h2>
-<div class="row row-cols-2 row-cols-md-4 g-2 mb-4">
-  {% for s in sectors %}
-    <div class="col">
-      <a class="card card-body h-100 text-decoration-none {% if sector and sector.id == s.sector.id %}border-primary border-2{% endif %}"
-         href="?sector={{ s.sector.id }}">
-        <div class="fw-semibold">Sector {{ s.sector.name }}</div>
-        <div class="small text-body-secondary">{{ s.sector.category.label }}</div>
-        <div class="small">{{ s.free }} / {{ s.sector.capacity }} free</div>
-        <div class="fw-bold">{{ s.price|floatformat:2 }} &euro;</div>
-      </a>
+{% url 'orders:match_detail' match.id as stadium_url %}
+<div class="matchday">
+  <header class="matchday-fixture">
+    <div class="fixture-identity">
+      {% include 'orders/fixture_crests.html' %}
+      <div>
+        <div class="matchday-kicker">{{ match.competition_name }} · Matchday tickets</div>
+        <h1>{{ match }}</h1>
+        <div class="matchday-muted">{{ match.stadium_name }} · {{ match.kickoff|date:"D d.m.Y H:i" }}</div>
+      </div>
     </div>
-  {% endfor %}
-</div>
+    <a class="matchday-cta" href="{% url 'orders:basket_overview' %}">View basket <span>{{ selected_ids|length }}</span></a>
+  </header>
 
-{% if sector %}
-  <h2 class="h5">2. Row in sector {{ sector.name }}</h2>
-  <form method="get" class="d-flex gap-2 mb-3" style="max-width: 20rem">
-    <input type="hidden" name="sector" value="{{ sector.id }}">
-    <select class="form-select" name="row" aria-label="Row" onchange="this.form.submit()">
-      {% for r in rows %}<option value="{{ r }}" {% if r == row %}selected{% endif %}>Row {{ r }}</option>{% endfor %}
-    </select>
-    <noscript><button class="btn btn-secondary">Show</button></noscript>
-  </form>
+  <div class="matchday-workbench">
+    <aside class="matchday-panel sector-sidebar" aria-labelledby="price-title">
+      <div class="matchday-label"><h2 id="price-title">Sectors &amp; prices</h2><span>Per ticket</span></div>
+      <div class="sector-links">
+        {% for s in sectors %}
+          <a class="sector-link" href="?sector={{ s.sector.id }}" data-sector-id="{{ s.sector.id }}"
+             data-sector="{{ s.sector.name }}" {% if sector.sector.id == s.sector.id %}aria-current="location"{% endif %}>
+            <span class="sector-mark" aria-hidden="true">{{ s.sector.name }}</span>
+            <span>Sector {{ s.sector.name }}<small>{{ s.free }} available</small></span>
+            <strong>€{{ s.price|floatformat:2 }}</strong>
+          </a>
+        {% empty %}<p class="matchday-muted">No seats are configured.</p>{% endfor %}
+      </div>
+    </aside>
 
-  <h2 class="h5">3. Seat</h2>
-  <div class="d-flex flex-wrap gap-1 mb-2">
-    {% for s in seats %}
-      {% if s.seat.id in selected_ids %}
-        <span class="btn btn-sm btn-primary disabled seat-btn" title="selected">{{ s.seat.number }}</span>
-      {% elif s.free %}
-        <form method="post" action="{% url 'orders:add_seat' %}">
-          {% csrf_token %}
-          <input type="hidden" name="match_id" value="{{ match.id }}">
-          <input type="hidden" name="seat_id" value="{{ s.seat.id }}">
-          <button class="btn btn-sm btn-outline-success seat-btn" title="Seat {{ s.seat.label }}">{{ s.seat.number }}</button>
+    <section class="matchday-panel seating-panel" aria-labelledby="seating-title" data-sector="{{ sector.sector.name }}">
+      <nav class="seat-breadcrumb" aria-label="Seating level">
+        {% if sector %}<a href="{{ stadium_url }}">Stadium</a><span aria-hidden="true">›</span>{% else %}<strong>Stadium</strong>{% endif %}
+        {% if row_block %}<a href="?sector={{ sector.sector.id }}">Sector {{ sector.sector.name }}</a><span aria-hidden="true">›</span>{% elif sector %}<strong>Sector {{ sector.sector.name }}</strong>{% endif %}
+        {% if row %}<a href="?sector={{ sector.sector.id }}&amp;block={{ row_block.first }}">Rows {{ row_block.first }}–{{ row_block.last }}</a><span aria-hidden="true">›</span><strong>Row {{ row.number }}</strong>
+        {% elif row_block %}<strong>Rows {{ row_block.first }}–{{ row_block.last }}</strong>{% endif %}
+      </nav>
+
+      <header class="seating-header">
+        {% if row %}<h2 id="seating-title">Sector {{ sector.sector.name }} · Row {{ row.number }}</h2><p>{{ row.free }} available · €{{ sector.price|floatformat:2 }} per seat</p>
+        {% elif row_block %}<h2 id="seating-title">Choose a row</h2><p>Sector {{ sector.sector.name }} · Rows {{ row_block.first }}–{{ row_block.last }}</p>
+        {% elif sector %}<h2 id="seating-title">Choose a block in sector {{ sector.sector.name }}</h2><p>Open a block to see its rows · €{{ sector.price|floatformat:2 }} per seat</p>
+        {% else %}<h2 id="seating-title">Choose a sector</h2><p>Select a stand on the map or use the price list. The map is schematic.</p>{% endif %}
+      </header>
+
+      {% if row %}
+        <form class="numbered-seats seating-surface" method="post" action="{% url 'orders:add_seat' %}">
+          {% csrf_token %}<input type="hidden" name="match_id" value="{{ match.id }}">
+          {% for seat in row.seats %}
+            <button type="submit" class="matchday-seat" name="seat_id" value="{{ seat.id }}"
+                    data-seat="{{ seat.number }}" data-state="{{ seat.state }}" aria-label="Seat {{ seat.number }}, {{ seat.state }}"
+                    {% if seat.state != 'available' %}disabled{% endif %}>{{ seat.number }}{% if seat.state == 'sold' %}<span aria-hidden="true">×</span>{% endif %}</button>
+          {% endfor %}
         </form>
-      {% else %}
-        <span class="btn btn-sm btn-outline-secondary disabled seat-btn" title="not available">&times;</span>
+      {% elif row_block %}
+        <div class="block-rows seating-surface">
+          {% for r in row_block.rows %}
+            <a class="block-row" data-row="{{ r.number }}" href="?sector={{ sector.sector.id }}&amp;row={{ r.number }}">
+              <strong>Row {{ r.number }}</strong><canvas class="row-preview" width="240" height="12" aria-hidden="true"></canvas><small>{{ r.free }} available</small>
+            </a>
+          {% endfor %}
+        </div>
+      {% elif sector %}
+        <div class="sector-blocks seating-surface">
+          {% for b in sector.blocks %}
+            <a class="sector-block" data-block="{{ b.first }}" href="?sector={{ sector.sector.id }}&amp;block={{ b.first }}">
+              <strong>Rows {{ b.first }}–{{ b.last }}</strong>
+              <canvas class="block-preview" width="250" height="270" aria-hidden="true"></canvas>
+              <span>{{ b.free }} available <b aria-hidden="true">→</b></span>
+            </a>
+          {% empty %}<p>No rows are configured for this sector.</p>{% endfor %}
+        </div>
+      {% elif sectors %}
+        <canvas id="stadium-map" class="stadium-map" width="960" height="500" role="img" hidden
+                aria-label="Oval stadium seating map. Use the sector links for keyboard navigation."></canvas>
       {% endif %}
-    {% endfor %}
+
+      <div class="seat-key" aria-label="Seat states">
+        <span><i class="key-mark key-available"></i> Available</span><span><i class="key-mark key-sold">×</i> Sold</span>
+        <span><i class="key-mark key-reserved"></i> Reserved</span><span><i class="key-mark key-selected"></i> In your basket</span>
+      </div>
+      {% if sectors %}
+        <details class="direct-picker" id="direct-picker" hidden>
+          <summary>Choose directly by sector, row and seat</summary>
+          <form method="post" action="{% url 'orders:add_seat' %}" data-active-sector="{{ sector.sector.id|default:'' }}" data-active-row="{{ row.number|default:'' }}">
+            {% csrf_token %}<input type="hidden" name="match_id" value="{{ match.id }}">
+            <label>Sector<select name="sector" required></select></label>
+            <label>Row<select name="row" required></select></label>
+            <label>Seat<select name="number" required></select></label>
+            <button class="matchday-cta" type="submit">Add to basket</button>
+          </form>
+        </details>
+      {% endif %}
+    </section>
   </div>
-  <p class="small text-body-secondary">Green: available · blue: selected · &times;: sold or season ticket</p>
-{% endif %}
+</div>
+{{ map_data|json_script:'stadium-data' }}
 {% endblock %}

@@ -1,3 +1,4 @@
+from collections.abc import Iterator
 from typing import Optional
 
 from core.domain import GateInfo, MatchInfo, SeatInfo, SectorInfo
@@ -48,7 +49,11 @@ class MatchCatalogService:
         return [to_seat_info(s) for s in seats.select_related("sector")]
 
     def rows(self, sector_id: int) -> list[int]:
-        return list(Seat.objects.filter(sector_id=sector_id).values_list("row", flat=True).distinct().order_by("row"))
+        return list(Seat.objects.filter(sector_id=sector_id).order_by("row").values_list("row", flat=True).distinct())
+
+    def seat_coordinates(self, stadium_id: int) -> Iterator[tuple[int, int, int, int]]:
+        return (Seat.objects.filter(sector__stadium_id=stadium_id).order_by("sector_id", "row", "number")
+                .values_list("sector_id", "row", "number", "id").iterator())
 
 
 def to_match_info(match: Match) -> MatchInfo:

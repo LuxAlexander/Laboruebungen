@@ -13,6 +13,7 @@
     <link href="{% static 'css/bootstrap.min.css' %}" rel="stylesheet">
     <link href="{% static 'css/bootstrap-icons.min.css' %}" rel="stylesheet">
     <link href="{% static 'css/application.css' %}" rel="stylesheet">
+    {% block head %}{% endblock %}
     <!-- runs before the body renders so the stored color mode applies without a flash -->
     <script src="{% static 'js/theme.js' %}"></script>
   </head>
