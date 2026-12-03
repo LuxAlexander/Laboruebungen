@@ -1,8 +1,6 @@
 # Next session: handoff
 
 Status at the end of the session on 2026-11-12, when work was stopped mid-way on the basic structure.
-Everything below is **uncommitted** on `main`.
-
 ## 1. Done in this session
 
 The shop starter has been converted into the ticketing structure. See `PROJECT_STRUCTURE.md` for the original
@@ -45,8 +43,8 @@ Decisions taken with the user:
 ## 2. NOT done or NOT verified yet
 
 ### Must do first
-1. **Run the test suite.** It was not run. `swd_django_demo/test_dependency.py` still asks for `product_service`
-   and will fail; rewrite it for `match_catalog`, `ticket_service`, `order_service`, `access_service`.
+1. ~~**Run the test suite.**~~ Done on 2026-12-03: `swd_django_demo/test_dependency.py` was rewritten for the
+   current container, `test_simple.py` was removed, and all 17 tests passed (`manage.py test`, SQLite).
 2. **Click through the app.** No view has been opened in a browser yet:
    - matches, then match detail, then seat selection, basket, payment and confirmation
    - "My tickets", login and register
@@ -57,8 +55,6 @@ Decisions taken with the user:
    Template errors are possible.
 3. **uv is not on the PATH** in this environment. I used `.venv/Scripts/python.exe manage.py ...` instead of
    `uv run` / `just`. Check whether `just`/`uv` work in your own terminal.
-4. **Commit** once the tests are green.
-
 ### Tests to write (PROJECT.md T1–T5)
 - `stadiums`: seeding (use a small config dict), statistics (`record_sale`, `record_entry`, `conduct_match`
   adds to competition, `utilisation` periods).

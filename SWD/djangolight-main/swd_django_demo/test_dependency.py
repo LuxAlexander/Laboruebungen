@@ -1,33 +1,52 @@
-from django.test import TestCase
+from django.test import SimpleTestCase
 
 import swd_django_demo
+from access.services import AccessService, SecurityAlertService
+from customers.services import CustomerService
+from orders.payments import SimulatedPaymentService
+from orders.services import OrderService
+from stadiums.services import MatchCatalogService
+from stadiums.statistics import StatisticsService
+from tickets.services import TicketService
 
 
-class TestDependencyContainer(TestCase):
+class TestDependencyContainer(SimpleTestCase):
+    """The container builds every service and wires it with the shared adapters. No database needed."""
 
-    # this method is called before each test to set up the test environment
-    # here we are getting the container from the swd_django_demo package
     def setUp(self):
         self.container = swd_django_demo.get_container()
 
-    def test_product_service(self):
-        # fetch the ProductService from the container
-        product_service = self.container.product_service();
-        # check that product_service is not None
-        self.assertIsNotNone(product_service)
+    def test_adapters(self):
+        expected = {
+            "match_catalog": MatchCatalogService,
+            "statistics_service": StatisticsService,
+            "customer_service": CustomerService,
+            "payment_service": SimulatedPaymentService,
+            "alert_service": SecurityAlertService,
+            "ticket_service": TicketService,
+        }
+        for name, service_class in expected.items():
+            with self.subTest(name):
+                self.assertIsInstance(getattr(self.container, name)(), service_class)
 
-    def test_customer_service(self):
-        # fetch the CustomerService from the container
-        customer_service = self.container.customer_service();
-        # check that customer_service is not None
-        self.assertIsNotNone(customer_service)
+    def test_ticket_service(self):
+        self.assertIs(self.container.ticket_service().catalog, self.container.match_catalog())
 
     def test_order_service(self):
-        # fetch the OrderService from the container
-        order_service = self.container.order_service();
-        # check that order_service is not None
-        self.assertIsNotNone(order_service)
-        # check that order_service has a product_service
-        self.assertIsNotNone(order_service.product_service)
-        # check that order_service has a customer_service
-        self.assertIsNotNone(order_service.customer_service)
+        order_service = self.container.order_service()
+
+        self.assertIsInstance(order_service, OrderService)
+        self.assertIs(order_service.catalog, self.container.match_catalog())
+        self.assertIs(order_service.tickets, self.container.ticket_service())
+        self.assertIs(order_service.customers, self.container.customer_service())
+        self.assertIs(order_service.payments, self.container.payment_service())
+        self.assertIs(order_service.statistics, self.container.statistics_service())
+
+    def test_access_service(self):
+        access_service = self.container.access_service()
+
+        self.assertIsInstance(access_service, AccessService)
+        self.assertIs(access_service.catalog, self.container.match_catalog())
+        self.assertIs(access_service.tickets, self.container.ticket_service())
+        self.assertIs(access_service.statistics, self.container.statistics_service())
+        self.assertIs(access_service.alerts, self.container.alert_service())

@@ -138,7 +138,7 @@
     <footer class="border-top py-3 bg-body">
       <div class="container d-flex justify-content-between small text-body-secondary">
         <span>FC ITS Ticketing &middot; Software Design Lab &middot; S. Lastowicka, A. Lux</span>
-        <a class="link-secondary" href="{% url 'core:health_check' %}">health</a>
+        {% if user.is_staff %}<a class="link-secondary" href="{% url 'core:health_check' %}">health</a>{% endif %}
       </div>
     </footer>
 
