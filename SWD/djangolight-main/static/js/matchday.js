@@ -8,7 +8,24 @@
     link => [Number(link.dataset.sectorId), link]));
   for (const sector of sectors) {
     sector.link = links.get(sector.id);
-    sector.color = getComputedStyle(sector.link).getPropertyValue('--sector').trim();
+  }
+
+  const cssValue = (element, name) => getComputedStyle(element).getPropertyValue(name).trim();
+
+  // colors depend on the light/dark theme, so they are read again whenever it changes
+  function readSectorColors() {
+    for (const sector of sectors) {
+      sector.color = cssValue(sector.link, '--sector');
+      sector.dot = cssValue(sector.link, '--sector-dot');
+    }
+  }
+  readSectorColors();
+
+  function onThemeChange(redraw) {
+    new MutationObserver(() => {
+      readSectorColors();
+      redraw();
+    }).observe(document.documentElement, {attributes: true, attributeFilter: ['data-bs-theme']});
   }
 
   const labels = {a: 'available', s: 'sold', r: 'reserved', p: 'in your basket'};
@@ -44,17 +61,20 @@
   }
 
   const active = sectors.find(sector => sector.link.hasAttribute('aria-current'));
-  if (active) {
+  function drawPreviews() {
+    if (!active) return;
     for (const link of document.querySelectorAll('.sector-block')) {
       const block = active.blocks.find(item => item.first === Number(link.dataset.block));
-      if (block) drawPreview(link.querySelector('canvas'), block.rows, active.color);
+      if (block) drawPreview(link.querySelector('canvas'), block.rows, active.dot);
     }
     const rows = new Map(active.blocks.flatMap(block => block.rows));
     for (const link of document.querySelectorAll('.block-row')) {
       const number = Number(link.dataset.row);
-      if (rows.has(number)) drawPreview(link.querySelector('canvas'), [[number, rows.get(number)]], active.color);
+      if (rows.has(number)) drawPreview(link.querySelector('canvas'), [[number, rows.get(number)]], active.dot);
     }
   }
+  drawPreviews();
+  onThemeChange(drawPreviews);
 
   function setUpPicker(details) {
     const form = details.querySelector('form');
@@ -162,12 +182,12 @@
     ctx.stroke();
   }
 
-  function drawStand(stand) {
+  function drawStand(stand, palette) {
     const {sector, start, end} = stand;
     for (const tier of stand.tiers) {
-      ctx.fillStyle = stand === hovered ? '#3f5747' : '#18281e';
+      ctx.fillStyle = stand === hovered ? palette.standHover : palette.stand;
       ctx.fill(tier);
-      ctx.strokeStyle = stand === hovered ? sector.color : '#466251';
+      ctx.strokeStyle = stand === hovered ? sector.color : palette.line;
       ctx.lineWidth = stand === hovered ? 1.8 : .7;
       ctx.stroke(tier);
     }
@@ -203,12 +223,17 @@
     canvas.width = Math.round(width * ratio);
     canvas.height = Math.round(height * ratio);
     ctx.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
-    ctx.fillStyle = '#101a14';
+    const palette = {
+      stand: cssValue(canvas, '--map-stand'),
+      standHover: cssValue(canvas, '--map-stand-hover'),
+      line: cssValue(canvas, '--map-stand-line'),
+    };
+    ctx.fillStyle = cssValue(canvas, '--map-bg');
     ctx.fillRect(0, 0, width, height);
-    ctx.fillStyle = '#25382a';
+    ctx.fillStyle = cssValue(canvas, '--map-concourse');
     ctx.fill(concourse);
     drawPitch();
-    stands.forEach(drawStand);
+    stands.forEach(stand => drawStand(stand, palette));
   }
 
   function standAt(event) {
@@ -244,4 +269,5 @@
   canvas.hidden = false;
   drawMap();
   window.addEventListener('resize', drawMap);
+  onThemeChange(drawMap);
 })();

@@ -1,3 +1,5 @@
+from decimal import Decimal, InvalidOperation
+
 from dependency_injector.wiring import Provide, inject
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -6,7 +8,7 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
-from core.domain import TicketingError
+from core.domain import MAX_CASH_OVERPAYMENT, TicketingError
 from core.enums import PaymentMethod, SalesChannel
 from core.interfaces import MatchCatalog, Tickets
 
@@ -16,6 +18,7 @@ from .seating import stadium_seating
 from .services import MAX_ANONYMOUS_ONLINE, OrderService
 
 SESSION_ORDERS = "my_order_ids"  # orders placed in this session (lets anonymous buyers see their confirmation)
+SESSION_PAYMENT = "failed_payment"  # choice of a rejected purchase, so that the payment form can restore it
 
 
 def _channel(request: HttpRequest) -> SalesChannel:
@@ -33,6 +36,17 @@ def _int(value) -> int | None:
     try:
         return int(value)
     except (TypeError, ValueError):
+        return None
+
+
+def _amount(value) -> Decimal | None:
+    """A money amount typed by the user ("50", "50.5" or "50,50"), None if it is not one."""
+    try:
+        amount = Decimal(str(value).strip().replace(",", "."))
+        if not amount.is_finite() or amount < 0:
+            return None
+        return amount.quantize(Decimal("0.01"))
+    except InvalidOperation:
         return None
 
 
@@ -131,10 +145,14 @@ def basket_overview(request: HttpRequest, order_service: OrderService = Provide[
     """Step 4: the selected seats with prices and the payment form."""
     summary = order_service.get_order_summary(Basket.load(request.session))
     channel = _channel(request)
+    failed_payment = request.session.pop(SESSION_PAYMENT, {})
     context = {
         "order": summary,
         "channel": channel,
         "cash_allowed": channel == SalesChannel.COUNTER,
+        "cash_selected": channel == SalesChannel.COUNTER and failed_payment.get("method") == PaymentMethod.CASH,
+        "cash_received": failed_payment.get("cash_received", ""),
+        "max_cash": summary.total_price + MAX_CASH_OVERPAYMENT,
         "needs_login": (channel == SalesChannel.ONLINE and not request.user.is_authenticated
                         and len(summary.lines) > MAX_ANONYMOUS_ONLINE),
         "max_tickets": MAX_TICKETS_PER_PERSON,
@@ -153,15 +171,22 @@ def place_order(request: HttpRequest, order_service: OrderService = Provide["ord
         method = PaymentMethod.CREDIT_CARD
     try:
         summary = order_service.purchase(basket, _customer_id(request), _channel(request), method,
-                                         request.POST.get("card_number", ""))
+                                         request.POST.get("card_number", ""),
+                                         _amount(request.POST.get("cash_received", "")))
     except TicketingError as e:
         logger.info(f"purchase rejected: {e}")
         messages.error(request, str(e))
+        # never keep the card number, only the chosen method and the cash amount
+        request.session[SESSION_PAYMENT] = {"method": method.value,
+                                            "cash_received": request.POST.get("cash_received", "")[:12]}
         return redirect("orders:basket_overview")
 
     basket.clear()
     request.session[SESSION_ORDERS] = request.session.get(SESSION_ORDERS, []) + [summary.order_number]
     messages.success(request, f"Thank you! Order #{summary.order_number} is complete.")
+    if summary.change is not None:
+        messages.info(request, f"Cash received: {summary.cash_received:.2f} € · "
+                               f"Change to return: {summary.change:.2f} €")
     return redirect("orders:confirmation", order_id=summary.order_number)
 
 

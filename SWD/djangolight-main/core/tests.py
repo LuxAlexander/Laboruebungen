@@ -1,5 +1,6 @@
 from unittest.mock import patch
 
+from django.contrib.auth import get_user_model
 from django.db import OperationalError, connection
 from django.test import TestCase
 from django.urls import reverse
@@ -28,3 +29,19 @@ class TestHealthCheck(TestCase):
         self.assertEqual(response.json(), {"status": "unhealthy"})
         # the response stays terse, the operator finds the cause in the log
         self.assertIn("connection refused", logs.output[0])
+
+
+class TestThemeSwitch(TestCase):
+    def test_anonymous_visitors_can_choose_a_theme(self):
+        response = self.client.get(reverse("orders:match_list"))
+
+        for theme in ("light", "dark", "auto"):
+            self.assertContains(response, f'data-bs-theme-value="{theme}"', count=1)
+
+    def test_logged_in_users_get_the_theme_entries_only_once(self):
+        self.client.force_login(get_user_model().objects.create_user(username="fan"))
+
+        response = self.client.get(reverse("orders:match_list"))
+
+        for theme in ("light", "dark", "auto"):
+            self.assertContains(response, f'data-bs-theme-value="{theme}"', count=1)

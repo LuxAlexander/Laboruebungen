@@ -1,12 +1,23 @@
-/* Matchday console palette stays local to the seating UI. */
+/* Matchday console palette stays local to the seating UI. Light by default, dark follows <html data-bs-theme>.
+   The --map-* colors are read by matchday.js for the canvas. The oval behind the seats stays dark in both themes,
+   so that the small seat dots remain visible. */
 .matchday {
-  --panel: #19231d; --surface: #101a14; --line: #394b3e;
-  --ink: #f0f3ea; --muted: #b6c4b8; --accent: #d9ef9a; --focus: #6cbaff;
-  color-scheme: dark;
+  --console: #eef2ee; --panel: #fff; --surface: #f5f8f5; --line: #c5d2c8;
+  --ink: #172219; --muted: #4d5f52; --accent: #47690f; --focus: #0b63c5;
+  --cta-line: #8da275; --dot-strength: 72%;
+  --map-bg: #f5f8f5; --map-concourse: #25382a; --map-stand: #18281e; --map-stand-hover: #3f5747; --map-stand-line: #466251;
+  color-scheme: light;
   color: var(--ink);
-  background: #101813;
+  background: var(--console);
   padding: clamp(.75rem, 2vw, 1.5rem);
   border-radius: .75rem;
+}
+[data-bs-theme="dark"] .matchday {
+  --console: #101813; --panel: #19231d; --surface: #101a14; --line: #394b3e;
+  --ink: #f0f3ea; --muted: #b6c4b8; --accent: #d9ef9a; --focus: #6cbaff;
+  --cta-line: transparent; --dot-strength: 100%;
+  --map-bg: #101a14;
+  color-scheme: dark;
 }
 .matchday [data-sector] { --sector: #54c7ad; }
 .matchday [data-sector="B"] { --sector: #78abe9; }
@@ -16,6 +27,8 @@
 .matchday [data-sector="F"] { --sector: #efaa6e; }
 .matchday [data-sector="G"] { --sector: #a9cf72; }
 .matchday [data-sector="H"] { --sector: #dc9fcb; }
+/* the small seat dots on the canvases are darkened on light backgrounds */
+.matchday [data-sector] { --sector-dot: color-mix(in srgb, var(--sector) var(--dot-strength), #000); }
 .matchday :focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
 .fixture-crests { display: inline-flex; gap: .35rem; flex: none; }
 .fixture-crest {
@@ -30,7 +43,7 @@
 .matchday h1 { font-size: clamp(1.05rem, 2.5vw, 1.7rem); margin: .2rem 0; letter-spacing: -.025em; }
 .matchday-kicker { color: var(--muted); font-size: .69rem; text-transform: uppercase; letter-spacing: .12em; font-weight: 750; }
 .matchday-muted { color: var(--muted); font-size: .82rem; }
-.matchday-cta { min-height: 44px; display: inline-flex; align-items: center; gap: .4rem; background: var(--accent); color: #172219; border: 0; border-radius: .4rem; padding: .5rem .85rem; text-decoration: none; font-weight: 750; white-space: nowrap; }
+.matchday-cta { min-height: 44px; display: inline-flex; align-items: center; gap: .4rem; background: #d9ef9a; color: #172219; border: 1px solid var(--cta-line); border-radius: .4rem; padding: .5rem .85rem; text-decoration: none; font-weight: 750; white-space: nowrap; }
 .matchday-cta:hover { color: #172219; background: #effacb; }
 .matchday-cta span { padding: .05rem .4rem; border: 1px solid #8da275; border-radius: .25rem; }
 .matchday-cta:disabled { opacity: .48; }

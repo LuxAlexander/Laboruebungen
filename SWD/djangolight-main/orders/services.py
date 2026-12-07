@@ -31,7 +31,8 @@ class OrderService:
         return basket.lines(self.catalog, self.tickets)
 
     def purchase(self, basket: Basket, customer_id: Optional[int], channel: SalesChannel,
-                 payment_method: PaymentMethod, card_number: str = "") -> OrderSummary:
+                 payment_method: PaymentMethod, card_number: str = "",
+                 cash_received: Optional[Decimal] = None) -> OrderSummary:
         """
         Sells the selected seats. Everything happens in one transaction: lock seats, re-check availability,
         issue tickets, take payment, write the order, update statistics. Any failure rolls all of it back.
@@ -58,7 +59,8 @@ class OrderService:
             issued = self.tickets.issue_single_tickets(match, seats, customer_id)  # raises SeatNotAvailable
             total = sum((t.price for t in issued), Decimal("0"))
             reference = self.payments.pay(PaymentRequest(method=payment_method, channel=channel, amount=total,
-                                                         card_number=card_number))  # raises PaymentFailed
+                                                         card_number=card_number,
+                                                         cash_received=cash_received))  # raises PaymentFailed
 
             order = Order.objects.create(customer_id=customer_id, match_id=match.id, channel=channel,
                                          payment_method=payment_method, payment_reference=reference,
@@ -68,7 +70,10 @@ class OrderService:
             self.statistics.record_sale(match.id, len(issued))
 
         logger.info(f"order #{order.pk}: {len(issued)} ticket(s) for match {match.id}, total {total}")
+        paid_cash = payment_method == PaymentMethod.CASH
         return OrderSummary(match=match, total_price=total, order_number=order.pk, created_at=order.created_at,
+                            cash_received=cash_received if paid_cash else None,
+                            change=cash_received - total if paid_cash else None,
                             channel=channel, payment_method=payment_method,
                             lines=[BasketLine(pos=i, seat=t.seat, price=t.price, ticket_number=t.number)
                                    for i, t in enumerate(issued, 1)],

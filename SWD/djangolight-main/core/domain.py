@@ -135,6 +135,13 @@ class OrderSummary:
     channel: Optional[SalesChannel] = None
     payment_method: Optional[PaymentMethod] = None
     ticket_numbers: list[str] = field(default_factory=list)
+    # only set on the summary returned by a cash purchase, not persisted
+    cash_received: Optional[Decimal] = None
+    change: Optional[Decimal] = None
+
+
+# the counter accepts at most this much more cash than the amount due
+MAX_CASH_OVERPAYMENT = Decimal("100")
 
 
 @dataclass(frozen=True, slots=True)
@@ -143,6 +150,7 @@ class PaymentRequest:
     channel: SalesChannel
     amount: Decimal
     card_number: str = ""
+    cash_received: Optional[Decimal] = None  # amount handed over at the counter
 
 
 # --- access control ---------------------------------------------------------------------------------------------

@@ -76,21 +76,7 @@
                   </li>
                   <li><hr class="dropdown-divider"></li>
                   <li><h6 class="dropdown-header"><i data-bs-theme-icon class="bi bi-circle-half me-1"></i> Theme</h6></li>
-                  <li>
-                    <button type="button" class="dropdown-item d-flex align-items-center" data-bs-theme-value="light" aria-pressed="false">
-                      <i class="bi bi-sun-fill me-2"></i> Light <i class="bi bi-check2 ms-auto theme-check"></i>
-                    </button>
-                  </li>
-                  <li>
-                    <button type="button" class="dropdown-item d-flex align-items-center" data-bs-theme-value="dark" aria-pressed="false">
-                      <i class="bi bi-moon-stars-fill me-2"></i> Dark <i class="bi bi-check2 ms-auto theme-check"></i>
-                    </button>
-                  </li>
-                  <li>
-                    <button type="button" class="dropdown-item d-flex align-items-center" data-bs-theme-value="auto" aria-pressed="false">
-                      <i class="bi bi-circle-half me-2"></i> Auto <i class="bi bi-check2 ms-auto theme-check"></i>
-                    </button>
-                  </li>
+                  {% include "core/theme_options.html" %}
                   <li><hr class="dropdown-divider"></li>
                   {% if user.is_staff %}
                     <li><a class="dropdown-item" href="{% url 'admin:index' %}"><i class="bi bi-gear"></i> Admin site</a></li>
@@ -105,6 +91,14 @@
                 </ul>
               </li>
             {% else %}
+              <li class="nav-item dropdown me-2">
+                <button type="button" class="nav-link dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+                  <i data-bs-theme-icon class="bi bi-circle-half me-1"></i> Theme
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end">
+                  {% include "core/theme_options.html" %}
+                </ul>
+              </li>
               <li class="nav-item me-2">
                 <a class="btn btn-outline-primary btn-sm" href="{% url 'customers:login' %}?next={{ request.path }}">
                   <i class="bi bi-box-arrow-in-right"></i> Log in

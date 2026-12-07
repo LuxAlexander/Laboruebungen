@@ -1,5 +1,7 @@
 {% extends 'core/base.html' %}
 {% block title %}Selected seats · FC ITS Ticketing{% endblock %}
+{% load static %}
+{% block head %}{% if cash_allowed %}<script src="{% static 'js/checkout.js' %}" defer></script>{% endif %}{% endblock %}
 
 {% block content %}
 <h1 class="h3 mb-3">Selected seats</h1>
@@ -50,22 +52,42 @@
             {% csrf_token %}
             <div class="mb-3">
               <div class="form-check">
-                <input class="form-check-input" type="radio" name="payment_method" id="pm-card" value="card" checked>
+                <input class="form-check-input" type="radio" name="payment_method" id="pm-card" value="card" {% if not cash_selected %}checked{% endif %}>
                 <label class="form-check-label" for="pm-card">Credit card</label>
               </div>
               {% if cash_allowed %}
               <div class="form-check">
-                <input class="form-check-input" type="radio" name="payment_method" id="pm-cash" value="cash">
+                <input class="form-check-input" type="radio" name="payment_method" id="pm-cash" value="cash" {% if cash_selected %}checked{% endif %}>
                 <label class="form-check-label" for="pm-cash">Cash (ticket counter)</label>
               </div>
               {% endif %}
             </div>
-            <div class="mb-3">
+            <div class="mb-3" id="card-fields">
               <label class="form-label" for="card_number">Card number</label>
               <input class="form-control" id="card_number" name="card_number" inputmode="numeric" autocomplete="cc-number"
                      placeholder="4111 1111 1111 1111">
               <div class="form-text">Simulated payment: 4111 1111 1111 1111 succeeds, 4000 0000 0000 0002 is declined.</div>
             </div>
+            {% if cash_allowed %}
+            <div class="mb-3" id="cash-fields" data-total="{{ order.total_price|stringformat:'s' }}" data-max="{{ max_cash|stringformat:'s' }}">
+              <label class="form-label" for="cash_received">Cash received</label>
+              <div class="input-group">
+                <input class="form-control" id="cash_received" name="cash_received" type="text" inputmode="decimal"
+                       maxlength="9" pattern="[0-9]+([,.][0-9]{0,2})?" title="A positive amount, e.g. 50 or 45,50"
+                       autocomplete="off" value="{{ cash_received }}">
+                <span class="input-group-text">&euro;</span>
+              </div>
+              <output class="form-text d-block fs-6" id="cash-change" for="cash_received" hidden></output>
+              {# laid out with Bootstrap classes only, so that a cached application.css cannot break it #}
+              <div class="row row-cols-3 g-2 mt-1 mx-auto" style="max-width: 16rem" id="keypad" role="group" aria-label="Number pad" hidden>
+                {% for key in "123456789,0" %}
+                <div class="col"><button type="button" class="btn btn-secondary btn-lg w-100" data-key="{{ key }}">{{ key }}</button></div>
+                {% endfor %}
+                <div class="col"><button type="button" class="btn btn-secondary btn-lg w-100" data-key="back" aria-label="Delete last digit">&#9003;</button></div>
+                <div class="col-12"><button type="button" class="btn btn-outline-danger w-100" data-key="clear">Clear</button></div>
+              </div>
+            </div>
+            {% endif %}
             <button type="submit" class="btn btn-primary w-100"><i class="bi bi-credit-card"></i> Buy {{ order.lines|length }} ticket{{ order.lines|length|pluralize }}</button>
           </form>
         {% endif %}
