@@ -14,3 +14,4 @@ Dockerfile
 __pycache__/
 # Ignore generated files
 **/*.pyc
+logs/

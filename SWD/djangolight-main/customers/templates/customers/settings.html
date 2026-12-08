@@ -1,0 +1,42 @@
+{% extends 'core/base.html' %}
+{% block title %}Settings · FC ITS Ticketing{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-8 col-lg-6">
+    <h1 class="h3 mb-3">Settings</h1>
+
+    <div class="card shadow-sm mb-3">
+      <div class="card-body">
+        <h2 class="h5">Your data</h2>
+        <form method="post">
+          {% csrf_token %}
+          {% include 'customers/form_fields.html' with form=profile_form %}
+          <button class="btn btn-primary" type="submit" name="action" value="profile">Save data</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="card shadow-sm mb-3">
+      <div class="card-body">
+        <h2 class="h5">Password</h2>
+        <form method="post">
+          {% csrf_token %}
+          {% include 'customers/form_fields.html' with form=password_form %}
+          <button class="btn btn-primary" type="submit" name="action" value="password">Change password</button>
+        </form>
+      </div>
+    </div>
+
+    {% if not user.is_staff %}
+      <div class="card border-danger shadow-sm">
+        <div class="card-body">
+          <h2 class="h5 text-danger">Delete account</h2>
+          <p>You can no longer log in afterwards.</p>
+          <a class="btn btn-outline-danger" href="{% url 'customers:delete' %}">Delete account</a>
+        </div>
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

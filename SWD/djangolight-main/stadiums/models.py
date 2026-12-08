@@ -67,6 +67,8 @@ class Gate(models.Model):
 
 class Team(models.Model):
     name = models.CharField(max_length=100, unique=True)
+    international = models.BooleanField(
+        default=False, help_text="International teams are only drawn as opponents in European competitions.")
 
     def __str__(self) -> str:
         return self.name

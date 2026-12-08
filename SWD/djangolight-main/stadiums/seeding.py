@@ -44,6 +44,9 @@ def seed_stadium(config: dict[str, Any]) -> Stadium:
         Gate.objects.get_or_create(stadium=stadium, name=name)
 
     teams = {name: Team.objects.get_or_create(name=name)[0] for name in config.get("teams", [])}
+    for team in Team.objects.filter(name__in=config.get("international_teams", []), international=False):
+        team.international = True
+        team.save(update_fields=["international"])
     competitions = {}
     for c in config.get("competitions", []):
         competition, _ = Competition.objects.get_or_create(name=c["name"], season=c["season"],
@@ -56,9 +59,12 @@ def seed_stadium(config: dict[str, Any]) -> Stadium:
         kickoff = timezone.make_aware(datetime.combine(today + timedelta(days=m["days_from_today"]),
                                                        time.fromisoformat(m["time"])))
         competition = competitions[m["competition"]]
-        match, created = Match.objects.get_or_create(
-            competition=competition, home_team=teams[m["home"]], away_team=teams[m["away"]],
-            defaults={"stadium": stadium, "kickoff": kickoff, "status": m.get("status", MatchStatus.PLANNED)})
+        pairing = {"competition": competition, "home_team": teams[m["home"]], "away_team": teams[m["away"]]}
+        match = Match.objects.filter(**pairing).order_by("pk").first()
+        created = match is None
+        if created:
+            match = Match.objects.create(**pairing, stadium=stadium, kickoff=kickoff,
+                                         status=m.get("status", MatchStatus.PLANNED))
         stats, _ = MatchStatistics.objects.get_or_create(match=match)
         if created and match.status == MatchStatus.CONDUCTED:
             # historical figures for the statistics page, added to the competition like a conducted match

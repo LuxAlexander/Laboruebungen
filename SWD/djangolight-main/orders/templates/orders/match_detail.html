@@ -52,6 +52,8 @@
       </header>
 
       {% if row %}
+        <div class="pitch-bar">Pitch</div>
+        <p class="pitch-note">All seats shown are in row {{ row.number }}. Row 1 is closest to the pitch.</p>
         <form class="numbered-seats seating-surface" method="post" action="{% url 'orders:add_seat' %}">
           {% csrf_token %}<input type="hidden" name="match_id" value="{{ match.id }}">
           {% for seat in row.seats %}
@@ -61,6 +63,8 @@
           {% endfor %}
         </form>
       {% elif row_block %}
+        <div class="pitch-bar">Pitch</div>
+        <p class="pitch-note">Front · row {{ row_block.first }}</p>
         <div class="block-rows seating-surface">
           {% for r in row_block.rows %}
             <a class="block-row" data-row="{{ r.number }}" href="?sector={{ sector.sector.id }}&amp;row={{ r.number }}">
@@ -68,7 +72,9 @@
             </a>
           {% endfor %}
         </div>
+        <p class="pitch-note">Back · row {{ row_block.last }}</p>
       {% elif sector %}
+        {% if sector.blocks %}<div class="pitch-bar">Pitch</div><p class="pitch-note">Front · row {{ sector.blocks.0.first }}</p>{% endif %}
         <div class="sector-blocks seating-surface">
           {% for b in sector.blocks %}
             <a class="sector-block" data-block="{{ b.first }}" href="?sector={{ sector.sector.id }}&amp;block={{ b.first }}">
@@ -78,6 +84,7 @@
             </a>
           {% empty %}<p>No rows are configured for this sector.</p>{% endfor %}
         </div>
+        {% if sector.blocks %}{% with back=sector.blocks|last %}<p class="pitch-note">Back · row {{ back.last }}</p>{% endwith %}{% endif %}
       {% elif sectors %}
         <canvas id="stadium-map" class="stadium-map" width="960" height="500" role="img" hidden
                 aria-label="Oval stadium seating map. Use the sector links for keyboard navigation."></canvas>

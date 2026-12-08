@@ -9,6 +9,7 @@ from access.services import AccessService, SecurityAlertService
 from customers.services import CustomerService
 from orders.payments import SimulatedPaymentService
 from orders.services import OrderService
+from stadiums.schedule import ScheduleService
 from stadiums.services import MatchCatalogService
 from stadiums.statistics import StatisticsService
 from tickets.services import TicketService
@@ -24,6 +25,7 @@ class Container(containers.DeclarativeContainer):
     payment_service = providers.Singleton(SimulatedPaymentService)
     alert_service = providers.Singleton(SecurityAlertService)
     ticket_service = providers.Singleton(TicketService, catalog=match_catalog)
+    schedule_service = providers.Singleton(ScheduleService, statistics=statistics_service, tickets=ticket_service)
 
     # use case services
     order_service = providers.Singleton(

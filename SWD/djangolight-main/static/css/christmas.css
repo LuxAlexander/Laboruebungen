@@ -1,0 +1,94 @@
+/* Christmas theme: <html data-bs-theme="light" data-season="christmas">, set by static/js/theme.js.
+   Without data-season none of this is visible. */
+.christmas-lights, .snowfall { display: none; }
+
+[data-season="christmas"] {
+  --xmas-red: #b3202a; --xmas-red-dark: #8d1620; --xmas-green: #14503a; --xmas-gold: #e3b23c;
+  --bs-body-bg: #fff; --bs-body-bg-rgb: 255, 255, 255;
+  --bs-tertiary-bg: #f2f7fb; --bs-tertiary-bg-rgb: 242, 247, 251;
+  --bs-primary: #b3202a; --bs-primary-rgb: 179, 32, 42;
+  --bs-link-color: #14503a; --bs-link-color-rgb: 20, 80, 58;
+  --bs-link-hover-color: #b3202a; --bs-link-hover-color-rgb: 179, 32, 42;
+}
+
+/* buttons */
+[data-season="christmas"] .btn-primary {
+  --bs-btn-bg: var(--xmas-red); --bs-btn-border-color: var(--xmas-red);
+  --bs-btn-hover-bg: var(--xmas-red-dark); --bs-btn-hover-border-color: var(--xmas-red-dark);
+  --bs-btn-active-bg: var(--xmas-red-dark); --bs-btn-active-border-color: var(--xmas-red-dark);
+  --bs-btn-disabled-bg: var(--xmas-red); --bs-btn-disabled-border-color: var(--xmas-red);
+}
+[data-season="christmas"] .btn-outline-primary {
+  --bs-btn-color: var(--xmas-red); --bs-btn-border-color: var(--xmas-red);
+  --bs-btn-hover-bg: var(--xmas-red); --bs-btn-hover-border-color: var(--xmas-red);
+  --bs-btn-active-bg: var(--xmas-red); --bs-btn-active-border-color: var(--xmas-red);
+}
+[data-season="christmas"] .dropdown-menu { --bs-dropdown-link-active-bg: var(--xmas-green); }
+
+/* cards and lists */
+[data-season="christmas"] main .card, [data-season="christmas"] main .list-group { border-top: 3px solid var(--xmas-gold); }
+
+/* navigation */
+[data-season="christmas"] .navbar {
+  background-color: var(--xmas-green) !important;
+  --bs-navbar-color: #eef5f0; --bs-navbar-hover-color: var(--xmas-gold); --bs-navbar-active-color: var(--xmas-gold);
+  --bs-navbar-brand-color: #fff; --bs-navbar-brand-hover-color: var(--xmas-gold);
+  --bs-navbar-toggler-border-color: #ffffff66;
+}
+[data-season="christmas"] .navbar-toggler-icon { filter: invert(1); }
+[data-season="christmas"] .navbar .btn-outline-primary {
+  --bs-btn-color: var(--xmas-gold); --bs-btn-border-color: var(--xmas-gold);
+  --bs-btn-hover-color: #172219; --bs-btn-hover-bg: var(--xmas-gold); --bs-btn-hover-border-color: var(--xmas-gold);
+}
+
+/* santa hat on the logo icon */
+[data-season="christmas"] .navbar-brand > .bi { position: relative; display: inline-block; }
+[data-season="christmas"] .navbar-brand > .bi::after {
+  content: ""; position: absolute; width: 1.05rem; height: .9rem; top: -.35rem; left: -.4rem; transform: rotate(-18deg);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 20'%3E%3Cpath d='M3 15C5 6 10 1 15 2c4 1 6 4 6 8l-4-3 1 8z' fill='%23d62839'/%3E%3Crect x='1' y='14' width='19' height='5' rx='2.5' fill='%23fff'/%3E%3Ccircle cx='21' cy='11' r='3' fill='%23fff'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* string of lights below the navigation */
+[data-season="christmas"] .christmas-lights {
+  display: block; position: absolute; left: 0; right: 0; top: 100%; height: 14px; pointer-events: none;
+  border-top: 1px solid #0b2f22;
+  background:
+    radial-gradient(ellipse 4px 6px at 15px 6px, #e0303a 98%, transparent) 0 0 / 120px 14px repeat-x,
+    radial-gradient(ellipse 4px 6px at 45px 8px, #f2b705 98%, transparent) 0 0 / 120px 14px repeat-x,
+    radial-gradient(ellipse 4px 6px at 75px 6px, #1f9d55 98%, transparent) 0 0 / 120px 14px repeat-x,
+    radial-gradient(ellipse 4px 6px at 105px 8px, #2f7de1 98%, transparent) 0 0 / 120px 14px repeat-x;
+  animation: xmas-twinkle 1.8s ease-in-out infinite alternate;
+}
+@keyframes xmas-twinkle { from { opacity: 1; } to { opacity: .55; } }
+
+/* snowfall, only on pages that contain .snowfall (the match list) */
+[data-season="christmas"] .snowfall {
+  display: block; position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 1000;
+}
+[data-season="christmas"] .snowfall::before, [data-season="christmas"] .snowfall::after {
+  content: ""; position: absolute; left: 0; right: 0; top: -600px; bottom: 0;
+  background-image:
+    radial-gradient(circle 3px at 40px 60px, #8fbbe3 90%, transparent),
+    radial-gradient(circle 2px at 190px 170px, #a9c9e8 90%, transparent),
+    radial-gradient(circle 3.5px at 320px 330px, #8fbbe3 90%, transparent),
+    radial-gradient(circle 2px at 110px 430px, #a9c9e8 90%, transparent),
+    radial-gradient(circle 2.5px at 260px 540px, #8fbbe3 90%, transparent);
+  background-size: 400px 600px;
+  animation: xmas-snow 14s linear infinite;
+}
+[data-season="christmas"] .snowfall::after { background-position: 170px 250px; animation-duration: 23s; opacity: .7; }
+@keyframes xmas-snow { to { transform: translateY(600px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  [data-season="christmas"] .christmas-lights { animation: none; }
+  [data-season="christmas"] .snowfall { display: none; }
+}
+
+/* winter seat picker: snowy pitch, frosty surroundings; the seat state colors stay unchanged */
+[data-season="christmas"] .matchday {
+  --console: #e8f1f8; --surface: #f4f9fd; --line: #b9cfe0; --accent: #14503a;
+  --map-bg: #f4f9fd; --map-concourse: #284a63; --map-stand: #15293a; --map-stand-hover: #3b5a73; --map-stand-line: #6f93ad;
+  --map-pitch: #dbe9f1; --map-pitch-stripe: #eaf3f8; --map-pitch-line: #2f6b52;
+}
+[data-season="christmas"] .matchday-cta { background: var(--xmas-red); color: #fff; border-color: var(--xmas-gold); }
+[data-season="christmas"] .matchday-cta:hover { background: var(--xmas-red-dark); color: #fff; }

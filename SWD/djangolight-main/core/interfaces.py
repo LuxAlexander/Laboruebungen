@@ -62,6 +62,9 @@ class Tickets(Protocol):
 
     def count_for_customer(self, customer_id: int, match: MatchInfo) -> int: ...
 
+    def season_ticket_count(self, competition_id: int) -> int:
+        """Sold or reserved season tickets of a competition."""
+
     def issue_single_tickets(self, match: MatchInfo, seats: list[SeatInfo],
                              customer_id: Optional[int]) -> list[TicketInfo]:
         """Inside the caller's transaction (seats already locked)."""
@@ -94,6 +97,9 @@ class Statistics(Protocol):
 
     def conduct_match(self, match_id: int) -> None:
         """Sets the match to conducted and adds its statistics to the competition statistics."""
+
+    def close_past_match(self, match_id: int) -> None:
+        """conduct_match for a match that is over, even if it was never set active."""
 
     def match_statistics(self, match_id: int) -> Optional[MatchStatisticsInfo]: ...
 

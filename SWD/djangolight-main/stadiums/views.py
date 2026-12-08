@@ -26,6 +26,17 @@ def _parse_date(value: str | None) -> date | None:
         return None
 
 
+def _chart_rows(report: UtilisationReport) -> list[dict]:
+    """Bar lengths in percent: tickets relative to the largest value shown, occupancy relative to 100 %."""
+    largest = max((max(m.tickets_sold, m.tickets_used) for m in report.matches), default=0) or 1
+    return [{
+        "stats": m,
+        "sold_width": f"{m.tickets_sold * 100 / largest:.2f}",
+        "used_width": f"{m.tickets_used * 100 / largest:.2f}",
+        "occupancy_width": f"{min(m.occupancy, 100):.2f}",
+    } for m in report.matches]
+
+
 @staff_member_required
 @inject
 def statistics(request: HttpRequest, statistics_service: Statistics = Provide["statistics_service"]) -> HttpResponse:
@@ -53,6 +64,7 @@ def statistics(request: HttpRequest, statistics_service: Statistics = Provide["s
 
     context = {
         "report": report,
+        "chart_rows": _chart_rows(report),
         "periods": PERIODS,
         "period": period,
         "year": year,

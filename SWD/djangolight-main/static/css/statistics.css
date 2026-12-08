@@ -1,0 +1,16 @@
+/* horizontal bar charts of the statistics page; --width is the bar length in percent */
+.stats-chart { --series-sold: #2a78d6; --series-used: #eb6834; }
+[data-bs-theme="dark"] .stats-chart { --series-sold: #3987e5; --series-used: #d95926; }
+.chart-row { display: grid; grid-template-columns: minmax(0, 18rem) minmax(0, 1fr); gap: .75rem; align-items: center; padding-block: .4rem; }
+.chart-label { font-size: .85rem; line-height: 1.25; }
+.chart-label small { display: block; }
+/* the value sits right after its bar, so the longest bar leaves room for it */
+.bar-line { display: flex; align-items: center; gap: .4rem; min-height: 1.1rem; }
+.bar-line + .bar-line { margin-top: 2px; }
+.bar { height: .8rem; width: calc((100% - 5rem) * var(--width) / 100); border-radius: 0 4px 4px 0; flex: none; }
+.bar-line:hover .bar { filter: brightness(1.15); }
+.bar-value { font-size: .8rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bar-sold { background: var(--series-sold); }
+.bar-used { background: var(--series-used); }
+.legend-mark { display: inline-block; width: .75rem; height: .75rem; border-radius: 2px; }
+@media (max-width: 560px) { .chart-row { grid-template-columns: minmax(0, 1fr); gap: .2rem; } }

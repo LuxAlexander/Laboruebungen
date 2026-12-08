@@ -11,6 +11,7 @@ https://docs.djangoproject.com/en/4.1/ref/settings/
 """
 
 import os
+import sys
 from pathlib import Path
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -32,7 +33,7 @@ ALLOWED_HOSTS = []
 
 # Application definition
 INSTALLED_APPS = [
-    "django.contrib.admin",
+    "core.admin_site.TicketingAdminConfig",
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.sessions",
@@ -56,6 +57,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "core.event_log.EventLogMiddleware",  # after authentication: it records who changed something
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
@@ -67,7 +69,7 @@ ROOT_URLCONF = "swd_django_demo.urls"
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
-        "DIRS": [],
+        "DIRS": [BASE_DIR / "templates"],  # overrides of Django's own templates
         "APP_DIRS": True,
         "OPTIONS": {
             "context_processors": [
@@ -77,6 +79,7 @@ TEMPLATES = [
                 "django.contrib.messages.context_processors.messages",
                 "django.template.context_processors.static",
                 "orders.context_processors.basket",
+                "core.context_processors.christmas_season",
             ],
             "libraries": {},
         },
@@ -104,6 +107,15 @@ DATABASES = {
 }
 
 
+# create/update/delete events (core/event_log.py); test runs must not fill the file
+EVENT_LOG_FILE = BASE_DIR / "logs" / "events.log"
+if sys.argv[1:2] == ["test"]:
+    _event_handler = {"class": "logging.NullHandler"}
+else:
+    EVENT_LOG_FILE.parent.mkdir(exist_ok=True)
+    _event_handler = {"class": "logging.FileHandler", "filename": EVENT_LOG_FILE, "encoding": "utf-8",
+                      "delay": True, "formatter": "verbose"}
+
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
@@ -121,6 +133,7 @@ LOGGING = {
             "class": "logging.StreamHandler",
             "formatter": "verbose",
         },
+        "events-file": _event_handler,
         # Add other handlers as needed for your project
     },
     "loggers": {
@@ -132,6 +145,10 @@ LOGGING = {
         "orders": {
             "handlers": ["console-verbose"],
             "level": "DEBUG",
+        },
+        "events": {
+            "handlers": ["events-file"],
+            "level": "INFO",
         },
         # Add other app loggers as needed
     },

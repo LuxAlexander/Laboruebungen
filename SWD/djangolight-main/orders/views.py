@@ -11,6 +11,7 @@ from django.views.decorators.http import require_POST
 from core.domain import MAX_CASH_OVERPAYMENT, TicketingError
 from core.enums import PaymentMethod, SalesChannel
 from core.interfaces import MatchCatalog, Tickets
+from stadiums.schedule import ScheduleService
 
 from .basket import MAX_TICKETS_PER_PERSON, Basket
 from .logging import logger
@@ -51,8 +52,10 @@ def _amount(value) -> Decimal | None:
 
 
 @inject
-def match_list(request: HttpRequest, catalog: MatchCatalog = Provide["match_catalog"]) -> HttpResponse:
-    """Step 1: the upcoming matches."""
+def match_list(request: HttpRequest, catalog: MatchCatalog = Provide["match_catalog"],
+               schedule: ScheduleService = Provide["schedule_service"]) -> HttpResponse:
+    """Step 1: the upcoming matches. Past ones are closed and new ones created first."""
+    schedule.update()
     return render(request, "orders/match_list.html", {"matches": catalog.upcoming_matches()})
 
 

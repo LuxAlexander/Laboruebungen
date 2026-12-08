@@ -1,5 +1,8 @@
 {% extends 'core/base.html' %}
+{% load static %}
 {% block title %}Gate · FC ITS Ticketing{% endblock %}
+
+{% block head %}<link href="{% static 'css/gate.css' %}" rel="stylesheet">{% endblock %}
 
 {% block content %}
 <div class="row justify-content-center">
@@ -20,6 +23,8 @@
         </div>
       </div>
     {% endif %}
+
+    {% if entered %}{% include 'access/goal_animation.html' %}{% endif %}
 
     <form method="post" class="card card-body shadow-sm">
       {% csrf_token %}

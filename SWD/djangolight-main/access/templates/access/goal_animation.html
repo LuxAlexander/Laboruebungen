@@ -1,0 +1,19 @@
+{# drawn football clip for a granted entry: the ball flies into the net; styled in static/css/gate.css #}
+<svg class="goal-animation w-100 mb-4 rounded" viewBox="0 0 400 220" role="img" aria-label="A football flies into the goal">
+  <rect width="400" height="220" fill="#8fd0f0"/>
+  <rect y="150" width="400" height="70" fill="#38734c"/>
+  <path d="M0 180h400" stroke="#c9e6cd" stroke-width="2"/>
+  <g class="goal-net">
+    <path d="M110 55V160M130 55V160M150 55V160M170 55V160M190 55V160M210 55V160M230 55V160M250 55V160M270 55V160M290 55V160M90 75H310M90 95H310M90 115H310M90 135H310"
+          stroke="#fff" stroke-opacity=".6" fill="none"/>
+  </g>
+  <path d="M90 160V55H310V160" stroke="#fff" stroke-width="7" fill="none" stroke-linejoin="round"/>
+  <g class="goal-ball">
+    <g class="goal-spin">
+      <circle r="17" fill="#fff" stroke="#172219" stroke-width="1.5"/>
+      <path d="M0-7 6.7-2.2 4.1 5.7H-4.1L-6.7-2.2Z" fill="#172219"/>
+      <path d="M0-7V-17M6.7-2.2 16-5M4.1 5.7 10 14M-4.1 5.7-10 14M-6.7-2.2-16-5" stroke="#172219" stroke-width="1.5"/>
+    </g>
+  </g>
+  <text class="goal-text" x="200" y="42" text-anchor="middle">GOAL!</text>
+</svg>

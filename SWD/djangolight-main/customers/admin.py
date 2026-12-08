@@ -3,4 +3,7 @@ from django.contrib.auth.admin import UserAdmin
 
 from .models import Customer
 
-admin.site.register(Customer, UserAdmin)
+@admin.register(Customer)
+class CustomerAdmin(UserAdmin):
+    list_display = ("username", "first_name", "last_name", "email", "is_staff", "is_active", "date_joined")
+    list_filter = ("is_staff", "is_active", "groups")

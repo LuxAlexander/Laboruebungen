@@ -9,3 +9,8 @@ class CoreConfig(AppConfig):
 
     # The name attribute specifies the name of the app that this configuration belongs to.
     name: str = 'core'
+
+    def ready(self) -> None:
+        from core.event_log import connect
+
+        connect()

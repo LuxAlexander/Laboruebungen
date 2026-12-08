@@ -1,0 +1,22 @@
+/* goal animation after a granted entry; plays once. The ball is drawn at the origin and moved by the animation. */
+.goal-animation { display: block; max-height: 18rem; }
+.goal-ball { transform: translate(245px, 85px) scale(.75); animation: goal-shot 1.4s cubic-bezier(.3, .6, .6, 1) both; }
+.goal-spin { animation: goal-spin 1.4s ease-out both; }
+.goal-net { transform-origin: 200px 108px; animation: goal-net .5s 1.35s ease-out; }
+.goal-text {
+  font: 900 36px system-ui, sans-serif; fill: #ffd43b; stroke: #172219; stroke-width: 5px; paint-order: stroke;
+  transform-origin: 200px 30px; animation: goal-text .6s 1.4s cubic-bezier(.2, 1.6, .5, 1) both;
+}
+@keyframes goal-shot {
+  from { transform: translate(60px, 195px) scale(1.5); }
+  60% { transform: translate(175px, 70px) scale(1); }
+  to { transform: translate(245px, 85px) scale(.75); }
+}
+@keyframes goal-spin { to { transform: rotate(720deg); } }
+@keyframes goal-net { 40% { transform: scale(1.05, 1.08); } }
+@keyframes goal-text { from { opacity: 0; transform: scale(.2); } to { opacity: 1; transform: scale(1); } }
+
+/* only the final picture for users who prefer reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .goal-animation * { animation: none !important; }
+}

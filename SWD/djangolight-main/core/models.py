@@ -1,5 +1,7 @@
 from django.contrib.auth.models import AbstractUser
 
+from core.event_models import EventLog  # noqa: F401 - registers the model
+
 
 class Customer(AbstractUser):
     """

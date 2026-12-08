@@ -26,9 +26,16 @@ class StatisticsService:
         MatchStatistics.objects.filter(match_id=match_id).update(tickets_used=F("tickets_used") + 1)
 
     def conduct_match(self, match_id: int) -> None:
+        self._conduct(match_id, allowed=[MatchStatus.ACTIVE])
+
+    def close_past_match(self, match_id: int) -> None:
+        """Like conduct_match, but also for a match whose gates were never opened in the system."""
+        self._conduct(match_id, allowed=[MatchStatus.ACTIVE, MatchStatus.PLANNED])
+
+    def _conduct(self, match_id: int, allowed: list[MatchStatus]) -> None:
         with transaction.atomic():
             match = Match.objects.select_for_update().get(pk=match_id)
-            if match.status != MatchStatus.ACTIVE:
+            if match.status not in allowed:
                 raise InvalidMatchStatus(f"only an active match can be conducted, status is {match.status}")
             match.status = MatchStatus.CONDUCTED
             match.save(update_fields=["status"])

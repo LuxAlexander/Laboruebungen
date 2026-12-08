@@ -25,6 +25,7 @@ def gate(request: HttpRequest, catalog: MatchCatalog = Provide["match_catalog"],
     gates = catalog.gates()
     gate_id = _int(request.POST.get("gate_id") or request.session.get(SESSION_GATE)) or (gates[0].id if gates else None)
     result: EntryResult | None = None
+    entered = False
 
     if request.method == "POST" and gate_id:
         request.session[SESSION_GATE] = gate_id
@@ -34,6 +35,7 @@ def gate(request: HttpRequest, catalog: MatchCatalog = Provide["match_catalog"],
                 result = access_service.leave(number, gate_id)
             else:
                 result = access_service.enter(number, gate_id)
+                entered = result.granted
         except DatabaseError:
             # E.5: no automatic entry when the server cannot decide; staff handle it manually
             result = EntryResult(granted=False, ticket_number=number,
@@ -44,6 +46,7 @@ def gate(request: HttpRequest, catalog: MatchCatalog = Provide["match_catalog"],
         "gate_id": gate_id,
         "active_match": catalog.active_match(gate_id) if gate_id else None,
         "result": result,
+        "entered": entered,  # plays the goal animation, not on leaving
     }
     return render(request, "access/gate.html", context)
 

@@ -1,3 +1,4 @@
+from datetime import date
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -45,3 +46,22 @@ class TestThemeSwitch(TestCase):
 
         for theme in ("light", "dark", "auto"):
             self.assertContains(response, f'data-bs-theme-value="{theme}"', count=1)
+
+
+class TestChristmasTheme(TestCase):
+    ENTRY = 'data-bs-theme-value="christmas"'
+
+    def get_match_list_on(self, day: date):
+        with patch("core.context_processors.timezone.localdate", return_value=day):
+            return self.client.get(reverse("orders:match_list"))
+
+    def test_can_be_chosen_in_december(self):
+        for day in (date(2026, 12, 1), date(2026, 12, 31)):
+            self.assertContains(self.get_match_list_on(day), self.ENTRY, count=1)
+
+    def test_is_not_offered_outside_december(self):
+        for day in (date(2026, 11, 30), date(2027, 1, 1)):
+            response = self.get_match_list_on(day)
+
+            self.assertNotContains(response, self.ENTRY)
+            self.assertNotContains(response, "data-christmas-season")

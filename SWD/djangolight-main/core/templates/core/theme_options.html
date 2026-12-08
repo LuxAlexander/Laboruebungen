@@ -1,4 +1,4 @@
-{# light / dark / auto entries of a theme dropdown, handled by static/js/theme.js #}
+{# light / dark / auto (in December also christmas) entries of a theme dropdown, handled by static/js/theme.js #}
 <li>
   <button type="button" class="dropdown-item d-flex align-items-center" data-bs-theme-value="light" aria-pressed="false">
     <i class="bi bi-sun-fill me-2"></i> Light <i class="bi bi-check2 ms-auto theme-check"></i>
@@ -14,3 +14,10 @@
     <i class="bi bi-circle-half me-2"></i> Auto <i class="bi bi-check2 ms-auto theme-check"></i>
   </button>
 </li>
+{% if christmas_season %}
+<li>
+  <button type="button" class="dropdown-item d-flex align-items-center" data-bs-theme-value="christmas" aria-pressed="false">
+    <i class="bi bi-snow me-2"></i> Christmas <i class="bi bi-check2 ms-auto theme-check"></i>
+  </button>
+</li>
+{% endif %}

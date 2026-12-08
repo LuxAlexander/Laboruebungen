@@ -59,6 +59,10 @@ class TicketService:
         return Ticket.objects.filter(customer_id=customer_id, match_id=match.id, type=TicketType.SINGLE,
                                      status__in=[TicketStatus.SOLD, TicketStatus.RESERVED]).count()
 
+    def season_ticket_count(self, competition_id: int) -> int:
+        return Ticket.objects.filter(competition_id=competition_id, type=TicketType.SEASON,
+                                     status__in=[TicketStatus.SOLD, TicketStatus.RESERVED]).count()
+
     def issue_single_tickets(self, match: MatchInfo, seats: list[SeatInfo],
                              customer_id: Optional[int]) -> list[TicketInfo]:
         """Call inside the caller's transaction, after the seats are locked (MatchCatalog.lock_seats)."""

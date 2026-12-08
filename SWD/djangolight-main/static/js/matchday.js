@@ -12,7 +12,7 @@
 
   const cssValue = (element, name) => getComputedStyle(element).getPropertyValue(name).trim();
 
-  // colors depend on the light/dark theme, so they are read again whenever it changes
+  // colors depend on the theme, so they are read again whenever it changes
   function readSectorColors() {
     for (const sector of sectors) {
       sector.color = cssValue(sector.link, '--sector');
@@ -25,7 +25,7 @@
     new MutationObserver(() => {
       readSectorColors();
       redraw();
-    }).observe(document.documentElement, {attributes: true, attributeFilter: ['data-bs-theme']});
+    }).observe(document.documentElement, {attributes: true, attributeFilter: ['data-bs-theme', 'data-season']});
   }
 
   const labels = {a: 'available', s: 'sold', r: 'reserved', p: 'in your basket'};
@@ -164,11 +164,11 @@
 
   function drawPitch() {
     const x = 250, y = 137, w = 460, h = 226;
-    ctx.fillStyle = '#38734c';
+    ctx.fillStyle = cssValue(canvas, '--map-pitch');
     ctx.fillRect(x, y, w, h);
-    ctx.fillStyle = '#3d7c52';
+    ctx.fillStyle = cssValue(canvas, '--map-pitch-stripe');
     for (let i = 0; i < 10; i += 2) ctx.fillRect(x + i * w / 10, y, w / 10, h);
-    ctx.strokeStyle = '#c9e6cd';
+    ctx.strokeStyle = cssValue(canvas, '--map-pitch-line');
     ctx.lineWidth = 1.6;
     ctx.strokeRect(x + 10, y + 10, w - 20, h - 20);
     for (const side of [x + 10, x + w - 73]) ctx.strokeRect(side, y + 63, 63, 100);

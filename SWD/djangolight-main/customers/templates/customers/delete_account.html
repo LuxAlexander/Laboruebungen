@@ -1,0 +1,34 @@
+{% extends 'core/base.html' %}
+{% block title %}Delete account · FC ITS Ticketing{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-8 col-lg-6">
+    <div class="card border-danger shadow-sm">
+      <div class="card-body">
+        <h1 class="h4 text-danger mb-3">Delete account</h1>
+        <p>You can no longer log in afterwards, and the username stays taken.</p>
+
+        {% if open_tickets %}
+          <div class="alert alert-warning">
+            <p class="mb-2"><strong>You still have {{ open_tickets|length }} open ticket{{ open_tickets|length|pluralize }}.</strong>
+              They stay valid at the gate, but you cannot view them online any more. Note the numbers now:</p>
+            <ul class="mb-0">
+              {% for t in open_tickets %}
+                <li><span class="font-monospace fw-bold">{{ t.number }}</span> · seat {{ t.seat.label }}{% if t.competition_id %} · season ticket{% endif %}</li>
+              {% endfor %}
+            </ul>
+          </div>
+        {% endif %}
+
+        <form method="post">
+          {% csrf_token %}
+          {% include 'customers/form_fields.html' %}
+          <button class="btn btn-danger" type="submit">Delete my account</button>
+          <a class="btn btn-link" href="{% url 'customers:settings' %}">Cancel</a>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
