@@ -2,6 +2,7 @@ import secrets
 from decimal import Decimal
 from typing import Optional
 
+from django.db import transaction
 from django.db.models import Count
 
 from core.domain import (TICKET_NUMBER_PREFIX, MatchInfo, MatchNotOnSale, SeatInfo, SeatNotAvailable, SectorInfo,
@@ -63,9 +64,44 @@ class TicketService:
         return Ticket.objects.filter(competition_id=competition_id, type=TicketType.SEASON,
                                      status__in=[TicketStatus.SOLD, TicketStatus.RESERVED]).count()
 
+    def has_season_ticket(self, customer_id: int) -> bool:
+        return Ticket.objects.filter(customer_id=customer_id, type=TicketType.SEASON, status=TicketStatus.SOLD).exists()
+
+    @staticmethod
+    def _reservations(customer_id: int):
+        return Ticket.objects.filter(customer_id=customer_id, type=TicketType.SINGLE, status=TicketStatus.RESERVED)
+
+    def reservation_for_customer(self, reservation_id: int, customer_id: int) -> Optional[TicketInfo]:
+        ticket = self._reservations(customer_id).select_related('seat__sector').filter(pk=reservation_id).first()
+        return to_ticket_info(ticket) if ticket else None
+
+    @transaction.atomic
+    def cancel_reservation(self, reservation_id: int, customer_id: int) -> bool:
+        ticket = self._reservations(customer_id).select_for_update().filter(pk=reservation_id).first()
+        if ticket is None:
+            return False
+        release_reservation(ticket)
+        return True
+
+    def reserve_single_tickets(self, match: MatchInfo, seats: list[SeatInfo], customer_id: int) -> None:
+        self._create_single_tickets(match, seats, customer_id, TicketStatus.RESERVED)
+
     def issue_single_tickets(self, match: MatchInfo, seats: list[SeatInfo],
-                             customer_id: Optional[int]) -> list[TicketInfo]:
+                             customer_id: Optional[int], reservation_id: Optional[int] = None) -> list[TicketInfo]:
         """Call inside the caller's transaction, after the seats are locked (MatchCatalog.lock_seats)."""
+        if reservation_id is None:
+            return self._create_single_tickets(match, seats, customer_id, TicketStatus.SOLD)
+        seat = seats[0]
+        ticket = self._reservations(customer_id).select_for_update().filter(
+            pk=reservation_id, seat_id=seat.id, match_id=match.id).first() if customer_id is not None else None
+        if ticket is None:
+            raise SeatNotAvailable([seat.label])
+        ticket.status = TicketStatus.SOLD
+        ticket.price = self.price(self.catalog.get_sector(seat.sector_id), match)
+        ticket.save(update_fields=['status', 'price'])
+        return [to_ticket_info(ticket, seat)]
+
+    def _create_single_tickets(self, match, seats, customer_id, status):
         taken = self.taken_seat_ids(match) & {seat.id for seat in seats}
         if taken:
             raise SeatNotAvailable([seat.label for seat in seats if seat.id in taken])
@@ -74,7 +110,7 @@ class TicketService:
         for seat in seats:
             sector = self.catalog.get_sector(seat.sector_id)
             ticket = Ticket.objects.create(number=generate_ticket_number(), type=TicketType.SINGLE,
-                                           status=TicketStatus.SOLD, seat_id=seat.id, match_id=match.id,
+                                           status=status, seat_id=seat.id, match_id=match.id,
                                            customer_id=customer_id, price=self.price(sector, match))
             issued.append(to_ticket_info(ticket, seat))
         return issued
@@ -90,6 +126,12 @@ class TicketService:
     def tickets_for_customer(self, customer_id: int) -> list[TicketInfo]:
         return [to_ticket_info(t) for t in Ticket.objects.with_seat().filter(customer_id=customer_id)
                 .order_by("-created_at")]
+
+
+def release_reservation(ticket: Ticket) -> None:
+    """Cancel an already locked, unpaid single-match reservation."""
+    ticket.status = TicketStatus.CANCELLED
+    ticket.save(update_fields=['status'])
 
 
 def to_ticket_info(ticket: Ticket, seat: Optional[SeatInfo] = None) -> TicketInfo:

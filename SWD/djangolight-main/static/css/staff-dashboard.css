@@ -1,0 +1,10 @@
+.matchday-admin { margin-bottom: 1.75rem; }
+.matchday-admin h2 { margin: 0 0 .75rem; font-size: 1.35rem; }
+.matchday-admin-links { display: flex; flex-wrap: wrap; gap: .45rem; margin-bottom: .95rem; }
+.matchday-admin-links a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 .75rem; border: 1px solid var(--hairline-color); border-radius: .35rem; }
+.matchday-admin-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr)); gap: .65rem; }
+.matchday-admin-cards section { padding: .8rem; border: 1px solid var(--hairline-color); border-radius: .4rem; background: var(--darkened-bg); }
+.matchday-admin-cards h3 { margin: 0 0 .5rem; }
+.matchday-admin-cards ul { margin: 0; padding: 0; }
+.matchday-admin-cards li { list-style: none; padding: .35rem 0; }
+.matchday-admin-cards small { display: block; color: var(--body-quiet-color); }

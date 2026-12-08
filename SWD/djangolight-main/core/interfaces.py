@@ -65,8 +65,16 @@ class Tickets(Protocol):
     def season_ticket_count(self, competition_id: int) -> int:
         """Sold or reserved season tickets of a competition."""
 
+    def has_season_ticket(self, customer_id: int) -> bool: ...
+
+    def reserve_single_tickets(self, match: MatchInfo, seats: list[SeatInfo], customer_id: int) -> None: ...
+
+    def reservation_for_customer(self, reservation_id: int, customer_id: int) -> Optional[TicketInfo]: ...
+
+    def cancel_reservation(self, reservation_id: int, customer_id: int) -> bool: ...
+
     def issue_single_tickets(self, match: MatchInfo, seats: list[SeatInfo],
-                             customer_id: Optional[int]) -> list[TicketInfo]:
+                             customer_id: Optional[int], reservation_id: Optional[int] = None) -> list[TicketInfo]:
         """Inside the caller's transaction (seats already locked)."""
 
     def lock_ticket(self, number: str) -> Optional[TicketInfo]:
@@ -80,6 +88,8 @@ class Tickets(Protocol):
 @runtime_checkable
 class Customers(Protocol):
     def find_customer(self, username: str) -> Optional[CustomerInfo]: ...
+
+    def lock_customer(self, customer_id: int) -> bool: ...
 
 
 @runtime_checkable

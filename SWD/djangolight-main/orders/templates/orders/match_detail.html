@@ -1,9 +1,12 @@
 {% extends 'core/base.html' %}
-{% load static %}
+{% load static club_crests %}
 {% block title %}{{ match }} · FC ITS Ticketing{% endblock %}
 {% block head %}
-  <link href="{% static 'css/matchday.css' %}" rel="stylesheet">
-  <script src="{% static 'js/matchday.js' %}" defer></script>
+  {# Bump the map asset version when changing its markup or static files together. #}
+  {% with map_version='stadium-zoom-2' %}
+    <link href="{% static 'css/matchday.css' %}?v={{ map_version }}" rel="stylesheet">
+    <script src="{% static 'js/matchday.js' %}?v={{ map_version }}" defer></script>
+  {% endwith %}
 {% endblock %}
 
 {% block content %}
@@ -49,11 +52,18 @@
         {% elif row_block %}<h2 id="seating-title">Choose a row</h2><p>Sector {{ sector.sector.name }} · Rows {{ row_block.first }}–{{ row_block.last }}</p>
         {% elif sector %}<h2 id="seating-title">Choose a block in sector {{ sector.sector.name }}</h2><p>Open a block to see its rows · €{{ sector.price|floatformat:2 }} per seat</p>
         {% else %}<h2 id="seating-title">Choose a sector</h2><p>Select a stand on the map or use the price list. The map is schematic.</p>{% endif %}
+        {% if sectors %}<p>Within each block, lower row numbers are closer to the pitch.</p>{% endif %}
       </header>
 
+      {% if sectors %}
+        <canvas id="stadium-map" class="stadium-map" width="960" height="500" role="img" hidden
+                data-active-block="{{ row_block.first|default:'' }}" data-active-row="{{ row.number|default:'' }}"
+                data-home-crest="{{ match.home_team|club_crest }}" data-home-initials="{{ match.home_team|club_initials }}"
+                data-away-crest="{{ match.away_team|club_crest }}" data-away-initials="{{ match.away_team|club_initials }}"
+                aria-label="{% if sector %}Stadium map zoomed to sector {{ sector.sector.name }}.{% else %}Full stadium seating map.{% endif %}{% if row %} Row {{ row.number }} highlighted.{% endif %} Use the sector links for keyboard navigation."></canvas>
+      {% endif %}
+
       {% if row %}
-        <div class="pitch-bar">Pitch</div>
-        <p class="pitch-note">All seats shown are in row {{ row.number }}. Row 1 is closest to the pitch.</p>
         <form class="numbered-seats seating-surface" method="post" action="{% url 'orders:add_seat' %}">
           {% csrf_token %}<input type="hidden" name="match_id" value="{{ match.id }}">
           {% for seat in row.seats %}
@@ -63,7 +73,6 @@
           {% endfor %}
         </form>
       {% elif row_block %}
-        <div class="pitch-bar">Pitch</div>
         <p class="pitch-note">Front · row {{ row_block.first }}</p>
         <div class="block-rows seating-surface">
           {% for r in row_block.rows %}
@@ -74,23 +83,18 @@
         </div>
         <p class="pitch-note">Back · row {{ row_block.last }}</p>
       {% elif sector %}
-        {% if sector.blocks %}<div class="pitch-bar">Pitch</div><p class="pitch-note">Front · row {{ sector.blocks.0.first }}</p>{% endif %}
         <div class="sector-blocks seating-surface">
           {% for b in sector.blocks %}
             <a class="sector-block" data-block="{{ b.first }}" href="?sector={{ sector.sector.id }}&amp;block={{ b.first }}">
               <strong>Rows {{ b.first }}–{{ b.last }}</strong>
-              <canvas class="block-preview" width="250" height="270" aria-hidden="true"></canvas>
               <span>{{ b.free }} available <b aria-hidden="true">→</b></span>
             </a>
           {% empty %}<p>No rows are configured for this sector.</p>{% endfor %}
         </div>
-        {% if sector.blocks %}{% with back=sector.blocks|last %}<p class="pitch-note">Back · row {{ back.last }}</p>{% endwith %}{% endif %}
-      {% elif sectors %}
-        <canvas id="stadium-map" class="stadium-map" width="960" height="500" role="img" hidden
-                aria-label="Oval stadium seating map. Use the sector links for keyboard navigation."></canvas>
       {% endif %}
 
       <div class="seat-key" aria-label="Seat states">
+        {% if row %}<span><i class="key-mark key-current-row" aria-hidden="true"></i> Current row</span>{% endif %}
         <span><i class="key-mark key-available"></i> Available</span><span><i class="key-mark key-sold">×</i> Sold</span>
         <span><i class="key-mark key-reserved"></i> Reserved</span><span><i class="key-mark key-selected"></i> In your basket</span>
       </div>

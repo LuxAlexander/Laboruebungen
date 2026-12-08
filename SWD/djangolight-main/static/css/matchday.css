@@ -7,6 +7,7 @@
   --cta-line: #8da275; --dot-strength: 72%;
   --map-bg: #f5f8f5; --map-concourse: #25382a; --map-stand: #18281e; --map-stand-hover: #3f5747; --map-stand-line: #466251;
   --map-pitch: #38734c; --map-pitch-stripe: #3d7c52; --map-pitch-line: #c9e6cd;
+  --map-current-row: #ffe18a;
   color-scheme: light;
   color: var(--ink);
   background: var(--console);
@@ -70,20 +71,15 @@
 .stadium-map { display: block; width: 100%; height: auto; max-height: 59vh; object-fit: contain; background: var(--surface); }
 .stadium-map.hit { cursor: pointer; }
 .seating-surface { padding: .75rem; background: var(--surface); }
-/* stacked like in the stadium: the first block is next to the pitch */
-.sector-blocks { display: grid; grid-template-columns: minmax(0, 1fr); gap: .6rem; }
+.sector-blocks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: .6rem; }
 .sector-block { display: grid; gap: .5rem; padding: .6rem; border-top: 3px solid var(--sector); }
 .sector-block > span { display: flex; justify-content: space-between; color: var(--muted); font-size: .78rem; }
 .sector-block b { color: var(--accent); }
-.block-preview { width: 100%; height: 7rem; }
 .block-rows { display: grid; gap: .3rem; grid-template-columns: repeat(2, minmax(0,1fr)); max-height: 440px; overflow: auto; }
 .block-row { display: grid; grid-template-columns: 3.5rem minmax(0,1fr) auto; gap: .4rem; align-items: center; padding: .35rem .45rem; min-height: 44px; font-size: .8rem; }
 .block-row small { color: var(--muted); white-space: nowrap; }
 .row-preview { width: 100%; height: .65rem; }
-.block-preview:not([data-ready]), .row-preview:not([data-ready]) { visibility: hidden; }
-/* shows on which side of the rows and seats the pitch is */
-.pitch-bar { margin: 0 .75rem; padding: .3rem; text-align: center; text-transform: uppercase; letter-spacing: .3em; font-size: .75rem; font-weight: 800; color: var(--map-pitch-line); background: var(--map-pitch); border-radius: .3rem .3rem 1.5rem 1.5rem; }
-[data-season="christmas"] .pitch-bar { border: 1px solid var(--map-pitch-line); }
+.row-preview:not([data-ready]) { visibility: hidden; }
 .pitch-note { margin: 0; padding: .3rem .75rem; text-align: center; color: var(--muted); font-size: .75rem; }
 .numbered-seats { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: .35rem; }
 .matchday-seat { min-height: 44px; padding: 0 .1rem; border-radius: .3rem; border: 1px solid transparent; background: var(--sector); color: #111b16; font-weight: 750; position: relative; }
@@ -99,6 +95,7 @@
 .key-sold { background: #a2aaa5; color: #19231d; }
 .key-reserved { background: #030403; border: 1px solid #66776c; }
 .key-selected { border: 2px solid var(--focus); }
+.key-current-row { height: .3rem; background: var(--map-current-row); }
 .direct-picker { border-top: 1px solid var(--line); padding: .65rem .85rem; }
 .direct-picker summary { cursor: pointer; font-size: .82rem; color: var(--muted); }
 .direct-picker form { display: flex; flex-wrap: wrap; gap: .5rem; align-items: end; margin-top: .5rem; }
@@ -117,4 +114,5 @@
   .fixture-list-time { grid-column: 2; text-align: start; font-size: .85rem; }
   .numbered-seats { grid-template-columns: repeat(5, minmax(0,1fr)); }
   .block-rows { grid-template-columns: minmax(0, 1fr); }
+  .sector-blocks { grid-template-columns: repeat(auto-fit, minmax(min(112px, 100%), 1fr)); }
 }

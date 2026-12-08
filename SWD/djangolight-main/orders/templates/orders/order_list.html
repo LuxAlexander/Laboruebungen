@@ -16,6 +16,28 @@
   </ul>
 {% endif %}
 
+<h2 class="h5">My reservations</h2>
+<p class="small text-body-secondary">Reserved seats are held for you but are not valid for entry until paid.</p>
+<ul class="list-group mb-4">
+  {% for ticket, match in reservations %}
+    <li class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <div><strong>{{ match }}</strong><div class="small text-body-secondary">Seat {{ ticket.seat.label }} · {{ match.kickoff|date:"d.m.Y H:i" }}</div></div>
+      <div class="d-flex flex-wrap gap-2">
+        {% if match.status == 'planned' or match.status == 'active' %}
+          <form method="post" action="{% url 'orders:pay_reservation' ticket.id %}">
+            {% csrf_token %}<button class="btn btn-sm btn-primary">Pay for seat</button>
+          </form>
+        {% endif %}
+        <form method="post" action="{% url 'orders:cancel_reservation' ticket.id %}">
+          {% csrf_token %}<button class="btn btn-sm btn-outline-danger">Cancel reservation</button>
+        </form>
+      </div>
+    </li>
+  {% empty %}
+    <li class="list-group-item text-body-secondary">No unpaid reservations.</li>
+  {% endfor %}
+</ul>
+
 <h2 class="h5">Orders</h2>
 {% for order in orders %}
   <div class="card shadow-sm mb-3">

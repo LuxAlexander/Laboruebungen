@@ -66,8 +66,15 @@ class TestCashPayment(TestCase):
         self.assertNotContains(response, 'value="card" checked')
         self.assertContains(response, 'value="40"')
 
+        self.assertIn(b'id="card-fields" hidden', response.content)
+        self.assertNotIn(b'id="cash-fields" hidden', response.content)
         # the choice is restored once, a fresh visit starts with the card again
         self.assertContains(self.client.get(reverse("orders:basket_overview")), 'value="card" checked')
+
+    def test_new_checkout_hides_cash_fields_when_card_is_selected(self):
+        response = self.client.get(reverse("orders:basket_overview"))
+        self.assertIn(b'id="cash-fields" hidden', response.content, "Inactive cash panel should be hidden on render")
+        self.assertNotIn(b'id="card-fields" hidden', response.content)
 
     def test_form_offers_the_cash_field_at_the_counter_only(self):
         url = reverse("orders:basket_overview")

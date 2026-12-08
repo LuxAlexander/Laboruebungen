@@ -98,6 +98,19 @@ class TestDeleteAccount(TestCase):
         self.customer.refresh_from_db()
         self.assertTrue(self.customer.is_active)
 
+    def test_account_with_unpaid_reservation_must_release_or_pay_it_first(self):
+        match = self.ticket.match
+        reservation = Ticket.objects.create(
+            number="TCK-UNPAID", type="single", status="reserved", match=match, price=10,
+            seat=match.stadium.sectors.get().seats.last(), customer=self.customer,
+        )
+        response = self.client.post(self.url, {"password": PASSWORD})
+
+        self.assertContains(response, "Pay for or cancel your unpaid reservations")
+        self.assertNotContains(response, reservation.number)
+        self.customer.refresh_from_db()
+        self.assertTrue(self.customer.is_active)
+
     def test_staff_cannot_delete_their_account_here(self):
         staff = create_customer("boss", is_staff=True)
         self.client.force_login(staff)

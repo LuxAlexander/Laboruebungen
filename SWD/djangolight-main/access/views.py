@@ -1,9 +1,9 @@
 from dependency_injector.wiring import Provide, inject
 from django.contrib import messages
 from django.contrib.admin.views.decorators import staff_member_required
-from django.db import DatabaseError
+from django.db import DatabaseError, transaction
 from django.http import HttpRequest, HttpResponse
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from core.domain import EntryResult
@@ -61,7 +61,11 @@ def alerts(request: HttpRequest) -> HttpResponse:
 @staff_member_required
 @require_POST
 def acknowledge(request: HttpRequest, alert_id: int) -> HttpResponse:
-    SecurityAlert.objects.filter(pk=alert_id).update(acknowledged=True)
+    with transaction.atomic():
+        alert = get_object_or_404(SecurityAlert.objects.select_for_update(), pk=alert_id)
+        if not alert.acknowledged:
+            alert.acknowledged = True
+            alert.save(update_fields=['acknowledged'])
     messages.success(request, "Alert acknowledged.")
     return redirect("access:alerts")
 

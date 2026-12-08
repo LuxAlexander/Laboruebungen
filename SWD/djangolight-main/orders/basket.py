@@ -17,15 +17,16 @@ class Basket:
     SESSION_KEY = "seat_basket"
 
     def __init__(self, match_id: Optional[int] = None, seat_ids: Optional[list[int]] = None,
-                 session: Optional[MutableMapping] = None):
+                 session: Optional[MutableMapping] = None, reservation_id: Optional[int] = None):
         self.match_id = match_id
         self.seat_ids: list[int] = list(seat_ids or [])
         self._session = session
+        self.reservation_id = reservation_id
 
     @classmethod
     def load(cls, session: MutableMapping) -> "Basket":
         data = session.get(cls.SESSION_KEY) or {}
-        return cls(data.get("match_id"), data.get("seat_ids"), session)
+        return cls(data.get("match_id"), data.get("seat_ids"), session, data.get("reservation_id"))
 
     def __len__(self) -> int:
         return len(self.seat_ids)
@@ -33,6 +34,7 @@ class Basket:
     def add(self, match_id: int, seat_id: int) -> None:
         if match_id != self.match_id:
             self.match_id, self.seat_ids = match_id, []
+            self.reservation_id = None
         if seat_id in self.seat_ids:
             return
         if len(self.seat_ids) >= MAX_TICKETS_PER_PERSON:
@@ -42,11 +44,19 @@ class Basket:
 
     def remove(self, seat_id: int) -> None:
         if seat_id in self.seat_ids:
+            if self.reservation_id is not None:
+                self.clear()
+                return
             self.seat_ids.remove(seat_id)
             self._save()
 
+    def pay_reservation(self, reservation_id: int, match_id: int, seat_id: int) -> None:
+        self.match_id, self.seat_ids, self.reservation_id = match_id, [seat_id], reservation_id
+        self._save()
+
     def clear(self) -> None:
         self.match_id, self.seat_ids = None, []
+        self.reservation_id = None
         if self._session is not None:
             self._session.pop(self.SESSION_KEY, None)
 
@@ -65,4 +75,5 @@ class Basket:
 
     def _save(self) -> None:
         if self._session is not None:
-            self._session[self.SESSION_KEY] = {"match_id": self.match_id, "seat_ids": list(self.seat_ids)}
+            self._session[self.SESSION_KEY] = {"match_id": self.match_id, "seat_ids": list(self.seat_ids),
+                                                "reservation_id": self.reservation_id}

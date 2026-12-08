@@ -16,8 +16,8 @@ GROUPS = [
      ["stadiums.MatchStatistics", "stadiums.CompetitionStatistics"]),
     ("users", "Users and permissions", "Customer and staff accounts, passwords, permission groups.",
      ["customers.Customer", "auth.Group"]),
-    ("log", "Event log", "Who created, changed or deleted what. Read only.",
-     ["core.EventLog"]),
+    ("log", "Event log", "Record history and detailed gate, match and authorization audits. Read only.",
+     ["core.EventLog", "core.AuditEvent"]),
 ]
 
 
@@ -26,6 +26,7 @@ class TicketingAdminSite(AdminSite):
     site_header = "FC ITS Ticketing administration"
     site_title = "FC ITS Ticketing"
     index_title = "What do you want to manage?"
+    index_template = "core/admin/dashboard.html"
 
     def get_app_list(self, request, app_label=None):
         apps = super().get_app_list(request, app_label)

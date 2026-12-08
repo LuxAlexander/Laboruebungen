@@ -1,0 +1,48 @@
+{% extends 'admin/index.html' %}
+{% load static staff_dashboard %}
+
+{% block extrastyle %}
+  {{ block.super }}
+  <link rel="stylesheet" href="{% static 'css/staff-dashboard.css' %}">
+{% endblock %}
+
+{% block content %}
+  {% matchday_dashboard as dashboard %}
+  <section class="matchday-admin" aria-labelledby="matchday-admin-title">
+    <h2 id="matchday-admin-title">Matchday overview</h2>
+    <nav class="matchday-admin-links" aria-label="Matchday tools">
+      {% if perms.stadiums.view_match or perms.stadiums.change_match %}
+        <a href="{% url 'admin:stadiums_match_changelist' %}">Matches</a>
+      {% endif %}
+      {% if perms.tickets.view_ticket or perms.tickets.change_ticket %}
+        <a href="{% url 'admin:tickets_ticket_changelist' %}">Ticket lookup</a>
+      {% endif %}
+      <a href="{% url 'access:alerts' %}">Gate alerts</a>
+      <a href="{% url 'stadiums:statistics' %}">Statistics</a>
+      {% if perms.core.view_auditevent %}
+        <a href="{% url 'admin:core_auditevent_changelist' %}">Audit log</a>
+      {% endif %}
+    </nav>
+    <div class="matchday-admin-cards">
+      {% if perms.stadiums.view_match or perms.stadiums.change_match %}
+        <section>
+          <h3>Gates open</h3>
+          <ul>{% for match in dashboard.active %}
+            <li><a href="{% url 'admin:stadiums_match_change' match.pk %}">{{ match }}</a><small>{{ match.stadium }} · {{ match.kickoff|date:'D d M, H:i' }}</small></li>
+          {% empty %}<li>No active matches</li>{% endfor %}</ul>
+        </section>
+        <section>
+          <h3>Next fixtures</h3>
+          <ul>{% for match in dashboard.upcoming %}
+            <li><a href="{% url 'admin:stadiums_match_change' match.pk %}">{{ match }}</a><small>{{ match.stadium }} · {{ match.kickoff|date:'D d M, H:i' }}</small></li>
+          {% empty %}<li>No upcoming fixtures</li>{% endfor %}</ul>
+        </section>
+      {% endif %}
+      <section>
+        <h3>Gate alerts</h3>
+        <p><a href="{% url 'access:alerts' %}">{{ dashboard.unacknowledged }} unacknowledged alert{{ dashboard.unacknowledged|pluralize }}</a></p>
+      </section>
+    </div>
+  </section>
+  {{ block.super }}
+{% endblock %}
