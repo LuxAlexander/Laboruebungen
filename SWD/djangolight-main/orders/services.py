@@ -3,8 +3,8 @@ from typing import Optional
 
 from django.db import transaction
 
-from core.domain import (BasketLine, EmptyBasket, MatchNotOnSale, OrderSummary, PaymentRequest, SeatInfo,
-                         TicketLimitExceeded)
+from core.domain import (BasketLine, EmptyBasket, MatchInfo, MatchNotOnSale, OrderError, OrderSummary, PaymentRequest,
+                         SeatInfo, SeatNotAvailable, TicketLimitExceeded)
 from core.enums import MatchStatus, PaymentMethod, SalesChannel
 from core.interfaces import Customers, MatchCatalog, Payments, Statistics, Tickets
 from orders.basket import MAX_TICKETS_PER_PERSON, Basket
@@ -30,6 +30,43 @@ class OrderService:
     def get_order_summary(self, basket: Basket) -> OrderSummary:
         return basket.lines(self.catalog, self.tickets)
 
+    def reserve(self, basket: Basket, customer_id: Optional[int]) -> int:
+        with transaction.atomic():
+            if customer_id is None:
+                raise OrderError('Only season-ticket holders can reserve seats.')
+            self._lock_active_customer(customer_id)
+            if not self.tickets.has_season_ticket(customer_id):
+                raise OrderError('Only season-ticket holders can reserve seats.')
+            if basket.reservation_id is not None:
+                raise OrderError('These seats are already reserved. Pay or cancel from My tickets.')
+            match, seats = self._lock_selection(basket)
+            self._check_limit(customer_id, match, len(seats))
+            self.tickets.reserve_single_tickets(match, seats, customer_id)
+            return len(seats)
+
+    def _lock_active_customer(self, customer_id: int) -> None:
+        if not self.customers.lock_customer(customer_id):
+            raise OrderError('This customer account is no longer active.')
+
+    def _lock_selection(self, basket: Basket) -> tuple[MatchInfo, list[SeatInfo]]:
+        if not basket.seat_ids:
+            raise EmptyBasket()
+        if len(basket) > MAX_TICKETS_PER_PERSON:
+            raise TicketLimitExceeded(MAX_TICKETS_PER_PERSON)
+        match = self.catalog.get_match(basket.match_id)
+        if match is None or match.status not in (MatchStatus.PLANNED, MatchStatus.ACTIVE):
+            raise MatchNotOnSale()
+        seats = self.catalog.lock_seats(basket.seat_ids)
+        if len(seats) != len(basket) or any(self.catalog.get_sector(seat.sector_id).stadium_id != match.stadium_id
+                                           for seat in seats):
+            raise SeatNotAvailable(['selected seats'])
+        return match, seats
+
+    def _check_limit(self, customer_id: int, match: MatchInfo, new_seats: int) -> None:
+        already = self.tickets.count_for_customer(customer_id, match)
+        if already + new_seats > MAX_TICKETS_PER_PERSON:
+            raise TicketLimitExceeded(MAX_TICKETS_PER_PERSON, f"per person (you already hold {already})")
+
     def purchase(self, basket: Basket, customer_id: Optional[int], channel: SalesChannel,
                  payment_method: PaymentMethod, card_number: str = "",
                  cash_received: Optional[Decimal] = None) -> OrderSummary:
@@ -39,24 +76,19 @@ class OrderService:
         """
         logger.debug(f"purchase(match={basket.match_id}, seats={basket.seat_ids}, customer={customer_id}, "
                      f"channel={channel}, payment={payment_method})")
-        if not basket.seat_ids:
-            raise EmptyBasket()
-        match = self.catalog.get_match(basket.match_id)
-        if match is None or match.status not in (MatchStatus.PLANNED, MatchStatus.ACTIVE):
-            raise MatchNotOnSale()
-        if len(basket) > MAX_TICKETS_PER_PERSON:
-            raise TicketLimitExceeded(MAX_TICKETS_PER_PERSON)
         if channel == SalesChannel.ONLINE and customer_id is None and len(basket) > MAX_ANONYMOUS_ONLINE:
             raise TicketLimitExceeded(MAX_ANONYMOUS_ONLINE, "for anonymous online purchases, please log in")
 
         with transaction.atomic():
-            seats: list[SeatInfo] = self.catalog.lock_seats(basket.seat_ids)
             if customer_id is not None:
-                already = self.tickets.count_for_customer(customer_id, match)
-                if already + len(seats) > MAX_TICKETS_PER_PERSON:
-                    raise TicketLimitExceeded(MAX_TICKETS_PER_PERSON, f"per person (you already hold {already})")
+                self._lock_active_customer(customer_id)
+            match, seats = self._lock_selection(basket)
+            if basket.reservation_id is not None and (customer_id is None or len(seats) != 1):
+                raise OrderError('Open an unpaid reservation from My tickets to pay for it.')
+            if customer_id is not None and basket.reservation_id is None:
+                self._check_limit(customer_id, match, len(seats))
 
-            issued = self.tickets.issue_single_tickets(match, seats, customer_id)  # raises SeatNotAvailable
+            issued = self.tickets.issue_single_tickets(match, seats, customer_id, basket.reservation_id)
             total = sum((t.price for t in issued), Decimal("0"))
             reference = self.payments.pay(PaymentRequest(method=payment_method, channel=channel, amount=total,
                                                          card_number=card_number,

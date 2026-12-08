@@ -17,3 +17,8 @@ class CustomerService:
             return CustomerInfo(id=customer.id, username=customer.username, email=customer.email,
                                 first_name=customer.first_name, last_name=customer.last_name)
         return None
+
+    def lock_customer(self, customer_id: int) -> bool:
+        """Inside the order transaction: lock the customer and return whether the account is active."""
+        customers = Customer.objects.select_for_update().filter(pk=customer_id)
+        return customers.values_list('is_active', flat=True).first() is True

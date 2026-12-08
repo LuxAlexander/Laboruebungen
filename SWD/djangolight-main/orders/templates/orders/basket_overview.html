@@ -31,7 +31,11 @@
           </tbody>
           <tfoot><tr><th>Total</th><th class="text-end">{{ order.total_price|floatformat:2 }} &euro;</th><th></th></tr></tfoot>
         </table>
-        <a class="btn btn-link px-0 mt-2" href="{% url 'orders:match_detail' order.match.id %}"><i class="bi bi-plus"></i> Add seats (max. {{ max_tickets }})</a>
+        {% if paying_reservation %}
+          <p class="small text-body-secondary mt-2 mb-0">Paying for a reserved seat. Clearing this selection does not cancel the reservation.</p>
+        {% else %}
+          <a class="btn btn-link px-0 mt-2" href="{% url 'orders:match_detail' order.match.id %}"><i class="bi bi-plus"></i> Add seats (max. {{ max_tickets }})</a>
+        {% endif %}
       </div>
     </div>
   </div>
@@ -62,19 +66,19 @@
               </div>
               {% endif %}
             </div>
-            <div class="mb-3" id="card-fields">
+            <div class="mb-3" id="card-fields"{% if cash_selected %} hidden{% endif %}>
               <label class="form-label" for="card_number">Card number</label>
               <input class="form-control" id="card_number" name="card_number" inputmode="numeric" autocomplete="cc-number"
-                     placeholder="4111 1111 1111 1111">
+                     placeholder="4111 1111 1111 1111"{% if cash_selected %} disabled{% endif %}>
               <div class="form-text">Simulated payment: 4111 1111 1111 1111 succeeds, 4000 0000 0000 0002 is declined.</div>
             </div>
             {% if cash_allowed %}
-            <div class="mb-3" id="cash-fields" data-total="{{ order.total_price|stringformat:'s' }}" data-max="{{ max_cash|stringformat:'s' }}">
+            <div class="mb-3" id="cash-fields"{% if not cash_selected %} hidden{% endif %} data-total="{{ order.total_price|stringformat:'s' }}" data-max="{{ max_cash|stringformat:'s' }}">
               <label class="form-label" for="cash_received">Cash received</label>
               <div class="input-group">
                 <input class="form-control" id="cash_received" name="cash_received" type="text" inputmode="decimal"
                        maxlength="9" pattern="[0-9]+([,.][0-9]{0,2})?" title="A positive amount, e.g. 50 or 45,50"
-                       autocomplete="off" value="{{ cash_received }}">
+                       autocomplete="off" value="{{ cash_received }}"{% if not cash_selected %} disabled{% endif %}>
                 <span class="input-group-text">&euro;</span>
               </div>
               <output class="form-text d-block fs-6" id="cash-change" for="cash_received" hidden></output>
@@ -88,7 +92,14 @@
               </div>
             </div>
             {% endif %}
-            <button type="submit" class="btn btn-primary w-100"><i class="bi bi-credit-card"></i> Buy {{ order.lines|length }} ticket{{ order.lines|length|pluralize }}</button>
+            <button type="submit" class="btn btn-primary w-100"><i class="bi bi-ticket-perforated"></i> Buy {{ order.lines|length }} ticket{{ order.lines|length|pluralize }}</button>
+          </form>
+        {% endif %}
+        {% if can_reserve %}
+          <form method="post" action="{% url 'orders:reserve_seats' %}" class="mt-3">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-outline-primary w-100">Reserve without paying</button>
+            <p class="small text-body-secondary mt-1 mb-0">Season-ticket benefit. Pay or cancel later from My tickets.</p>
           </form>
         {% endif %}
         <form method="post" action="{% url 'orders:clear_basket' %}">

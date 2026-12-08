@@ -4,12 +4,13 @@ from django.contrib.auth import login, logout, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import PasswordChangeForm, UserCreationForm
 from django.core.exceptions import PermissionDenied
+from django.db import transaction
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
 
 from core.domain import TicketInfo
-from core.enums import TicketStatus
+from core.enums import TicketStatus, TicketType
 from core.interfaces import MatchCatalog, Tickets
 from customers.forms import DeleteAccountForm, ProfileForm
 from customers.models import Customer
@@ -71,18 +72,26 @@ def delete_account(request: HttpRequest, catalog: MatchCatalog = Provide["match_
 
     form = DeleteAccountForm(request.user, request.POST if request.method == "POST" else None)
     if form.is_valid():
-        request.user.is_active = False
-        request.user.save(update_fields=["is_active"])
-        logout(request)
-        messages.success(request, "Your account has been deleted.")
-        return redirect("orders:match_list")
+        # Serialize account closure with reservations and checkout for this customer.
+        with transaction.atomic():
+            customer = Customer.objects.select_for_update().get(pk=request.user.pk)
+            if any(t.type == TicketType.SINGLE and t.status == TicketStatus.RESERVED
+                   for t in tickets.tickets_for_customer(customer.pk)):
+                form.add_error(None, "Pay for or cancel your unpaid reservations in My tickets before deleting your account.")
+            else:
+                customer.is_active = False
+                customer.save(update_fields=["is_active"])
+        if not form.errors:
+            logout(request)
+            messages.success(request, "Your account has been deleted.")
+            return redirect("orders:match_list")
 
     return render(request, "customers/delete_account.html",
                   {"form": form, "open_tickets": _open_tickets(request.user.pk, catalog, tickets)})
 
 
 def _open_tickets(customer_id: int, catalog: MatchCatalog, tickets: Tickets) -> list[TicketInfo]:
-    """Sold or reserved tickets that can still be used: season tickets and tickets of upcoming matches."""
+    """Paid tickets that can still be used at the gate after account closure."""
     upcoming = {match.id for match in catalog.upcoming_matches()}
     return [t for t in tickets.tickets_for_customer(customer_id)
-            if t.status != TicketStatus.CANCELLED and (t.competition_id or t.match_id in upcoming)]
+            if t.status == TicketStatus.SOLD and (t.competition_id or t.match_id in upcoming)]

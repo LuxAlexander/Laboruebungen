@@ -20,6 +20,7 @@ class _Denied(Exception):
 class SecurityAlertService:
     """Adapter for core.interfaces.SecurityAlerts: stores the alert for the staff page and logs a warning."""
 
+    @transaction.atomic
     def notify_double_entry(self, ticket_number: str, match_id: int, gate_id: int, attempt_count: int) -> None:
         SecurityAlert.objects.create(ticket_number=ticket_number, match_id=match_id, gate_id=gate_id,
                                      attempt_count=attempt_count)
@@ -94,6 +95,8 @@ class AccessService:
             raise _Denied(DenyReason.NO_ACTIVE_MATCH, ticket=ticket)
         if ticket.status == TicketStatus.CANCELLED:
             raise _Denied(DenyReason.TICKET_CANCELLED, match, ticket)
+        if ticket.status == TicketStatus.RESERVED:
+            raise _Denied(DenyReason.RESERVATION_UNPAID, match, ticket)
         return match, ticket
 
     @staticmethod

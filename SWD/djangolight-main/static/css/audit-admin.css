@@ -1,0 +1,18 @@
+.audit-review { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 1rem; }
+.audit-results { flex: 2 1 32rem; min-width: 0; }
+.audit-preview {
+  flex: 1 1 18rem;
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid var(--hairline-color);
+  border-radius: .4rem;
+  background: var(--darkened-bg);
+  overflow: auto;
+}
+.audit-preview h2, .audit-preview h3 { margin: .75rem 0 .4rem; }
+.audit-preview .audit-meta { margin: 0; color: var(--body-quiet-color); }
+.audit-preview dl { display: grid; grid-template-columns: minmax(4rem, auto) 1fr; gap: .25rem .75rem; margin-block: 1rem; }
+.audit-preview dt { color: var(--body-quiet-color); }
+.audit-preview dd { margin: 0; overflow-wrap: anywhere; }
+.audit-preview table { width: 100%; }
+.audit-preview td { overflow-wrap: anywhere; }

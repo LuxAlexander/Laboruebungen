@@ -9,7 +9,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from core.domain import MAX_CASH_OVERPAYMENT, TicketingError
-from core.enums import PaymentMethod, SalesChannel
+from core.enums import MatchStatus, PaymentMethod, SalesChannel, TicketStatus, TicketType
 from core.interfaces import MatchCatalog, Tickets
 from stadiums.schedule import ScheduleService
 
@@ -119,6 +119,9 @@ def add_seat(request: HttpRequest, catalog: MatchCatalog = Provide["match_catalo
     seat = seats[0]
 
     basket = Basket.load(request.session)
+    if basket.reservation_id is not None:
+        messages.info(request, 'Finish payment for your reservation or clear the current selection first.')
+        return redirect('orders:basket_overview')
     if basket.match_id == match.id and seat.id in basket.seat_ids:  # second click deselects the seat
         basket.remove(seat.id)
     elif seat.id in tickets.taken_seat_ids(match, seat.sector_id):
@@ -144,10 +147,13 @@ def clear_basket(request: HttpRequest) -> HttpResponse:
 
 
 @inject
-def basket_overview(request: HttpRequest, order_service: OrderService = Provide["order_service"]) -> HttpResponse:
+def basket_overview(request: HttpRequest, order_service: OrderService = Provide["order_service"],
+                    tickets: Tickets = Provide['ticket_service']) -> HttpResponse:
     """Step 4: the selected seats with prices and the payment form."""
-    summary = order_service.get_order_summary(Basket.load(request.session))
+    basket = Basket.load(request.session)
+    summary = order_service.get_order_summary(basket)
     channel = _channel(request)
+    customer_id = _customer_id(request)
     failed_payment = request.session.pop(SESSION_PAYMENT, {})
     context = {
         "order": summary,
@@ -159,8 +165,56 @@ def basket_overview(request: HttpRequest, order_service: OrderService = Provide[
         "needs_login": (channel == SalesChannel.ONLINE and not request.user.is_authenticated
                         and len(summary.lines) > MAX_ANONYMOUS_ONLINE),
         "max_tickets": MAX_TICKETS_PER_PERSON,
+        'paying_reservation': basket.reservation_id is not None,
+        'can_reserve': (basket.reservation_id is None and customer_id is not None
+                        and summary.match is not None and summary.match.status in (MatchStatus.PLANNED, MatchStatus.ACTIVE)
+                        and tickets.has_season_ticket(customer_id)),
     }
     return render(request, "orders/basket_overview.html", context)
+
+
+@login_required
+@require_POST
+@inject
+def reserve_seats(request: HttpRequest, order_service: OrderService = Provide['order_service']) -> HttpResponse:
+    basket = Basket.load(request.session)
+    try:
+        count = order_service.reserve(basket, _customer_id(request))
+    except TicketingError as exc:
+        messages.error(request, str(exc))
+        return redirect('orders:basket_overview')
+    basket.clear()
+    messages.success(request, f'{count} seat(s) reserved. Pay or cancel from My tickets.')
+    return redirect('orders:order_list')
+
+
+@login_required
+@require_POST
+@inject
+def pay_reservation(request: HttpRequest, reservation_id: int, tickets: Tickets = Provide['ticket_service']) -> HttpResponse:
+    customer_id = _customer_id(request)
+    ticket = tickets.reservation_for_customer(reservation_id, customer_id) if customer_id is not None else None
+    if ticket is None:
+        raise Http404('Reservation not found')
+    basket = Basket.load(request.session)
+    if basket.seat_ids and basket.reservation_id != ticket.id:
+        messages.error(request, 'Clear your current selection before paying for a reservation.')
+    else:
+        basket.pay_reservation(ticket.id, ticket.match_id, ticket.seat.id)
+    return redirect('orders:basket_overview')
+
+
+@login_required
+@require_POST
+@inject
+def cancel_reservation(request: HttpRequest, reservation_id: int, tickets: Tickets = Provide['ticket_service']) -> HttpResponse:
+    if not tickets.cancel_reservation(reservation_id, request.user.pk):
+        raise Http404('Reservation not found')
+    basket = Basket.load(request.session)
+    if basket.reservation_id == reservation_id:
+        basket.clear()
+    messages.success(request, 'Reservation cancelled. The seat is available again.')
+    return redirect('orders:order_list')
 
 
 @require_POST
@@ -208,10 +262,14 @@ def confirmation(request: HttpRequest, order_id: int,
 @login_required
 @inject
 def order_list(request: HttpRequest, order_service: OrderService = Provide["order_service"],
-               tickets: Tickets = Provide["ticket_service"]) -> HttpResponse:
+               tickets: Tickets = Provide["ticket_service"], catalog: MatchCatalog = Provide['match_catalog']) -> HttpResponse:
     """The logged-in customer's orders and season tickets."""
+    customer_tickets = tickets.tickets_for_customer(request.user.pk)
+    reservations = [t for t in customer_tickets if t.type == TicketType.SINGLE and t.status == TicketStatus.RESERVED]
+    matches = {match_id: catalog.get_match(match_id) for match_id in {t.match_id for t in reservations}}
     context = {
         "orders": order_service.get_orders(request.user.pk),
-        "season_tickets": [t for t in tickets.tickets_for_customer(request.user.pk) if t.competition_id],
+        "season_tickets": [t for t in customer_tickets if t.type == TicketType.SEASON and t.status == TicketStatus.SOLD],
+        'reservations': [(t, matches[t.match_id]) for t in reservations],
     }
     return render(request, "orders/order_list.html", context)

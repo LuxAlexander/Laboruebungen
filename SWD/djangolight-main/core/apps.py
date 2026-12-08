@@ -11,6 +11,8 @@ class CoreConfig(AppConfig):
     name: str = 'core'
 
     def ready(self) -> None:
+        from .audit import connect_audit_signals
         from core.event_log import connect
 
         connect()
+        connect_audit_signals()

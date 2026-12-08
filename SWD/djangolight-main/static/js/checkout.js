@@ -7,6 +7,7 @@
   if (!cashFields) return;
   const form = cashFields.closest('form');
   const cardFields = form.querySelector('#card-fields');
+  const cardInput = cardFields.querySelector('input');
   const input = cashFields.querySelector('input');
   const output = cashFields.querySelector('output');
   const keypad = cashFields.querySelector('#keypad');
@@ -39,6 +40,7 @@
     const cash = form.elements.payment_method.value === 'cash';
     cashFields.hidden = !cash;
     cardFields.hidden = cash;
+    cardInput.disabled = cash;
     input.required = cash;
     input.disabled = !cash;
     showChange();

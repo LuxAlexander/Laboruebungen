@@ -1,5 +1,5 @@
 from django.contrib import admin, messages
-from django.db import IntegrityError
+from django.db import IntegrityError, transaction
 from django.db.models import Count
 
 from core.enums import MatchStatus
@@ -64,10 +64,13 @@ class MatchAdmin(admin.ModelAdmin):
 
     @admin.action(description="Activate (open the gates)")
     def activate(self, request, queryset):
-        for match in queryset.filter(status=MatchStatus.PLANNED):
-            match.status = MatchStatus.ACTIVE
+        for match_id in queryset.values_list('pk', flat=True):
             try:
-                match.save(update_fields=["status"])
+                with transaction.atomic():
+                    match = Match.objects.select_for_update().get(pk=match_id)
+                    if match.status == MatchStatus.PLANNED:
+                        match.status = MatchStatus.ACTIVE
+                        match.save(update_fields=['status'])
             except IntegrityError:
                 self.message_user(request, f"{match}: another match in this stadium is already active.",
                                   messages.ERROR)
@@ -84,9 +87,11 @@ class MatchAdmin(admin.ModelAdmin):
 
     @admin.action(description="Cancel")
     def cancel(self, request, queryset):
-        for match in queryset.filter(status__in=[MatchStatus.PLANNED, MatchStatus.ACTIVE]):
-            match.status = MatchStatus.CANCELLED
-            match.save(update_fields=["status"])  # save(), not update(): the change is logged
+        with transaction.atomic():
+            eligible = queryset.select_related(None).filter(status__in=[MatchStatus.PLANNED, MatchStatus.ACTIVE])
+            for match in eligible.select_for_update().order_by('pk'):
+                match.status = MatchStatus.CANCELLED
+                match.save(update_fields=['status'])
 
 
 @admin.register(Team)

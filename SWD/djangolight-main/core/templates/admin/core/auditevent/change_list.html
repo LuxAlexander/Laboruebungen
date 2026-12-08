@@ -1,0 +1,31 @@
+{% extends 'admin/change_list.html' %}
+{% load static %}
+
+{% block extrastyle %}
+  {{ block.super }}
+  <link rel="stylesheet" href="{% static 'css/audit-admin.css' %}">
+{% endblock %}
+
+{% block result_list %}
+  <div class="audit-review">
+    <div class="audit-results">{{ block.super }}</div>
+    {% if audit_event %}
+      <aside class="audit-preview" aria-labelledby="audit-preview-title">
+        <p class="audit-meta">Event #{{ audit_event.pk }} · {{ audit_event.created_at }}</p>
+        <h2 id="audit-preview-title">{{ audit_event.get_kind_display }}</h2>
+        <p>{{ audit_event.target_label }}</p>
+        <dl>
+          <dt>Actor</dt><dd>{{ audit_event.actor }}</dd>
+          <dt>Source</dt><dd>{{ audit_event.source }}</dd>
+        </dl>
+        <h3>Event details</h3>
+        {{ audit_snapshot }}
+        {% if audit_related != '–' %}
+          <h3>Related events</h3>
+          <p>{{ audit_related }}</p>
+        {% endif %}
+        <p><a href="{% url 'admin:core_auditevent_change' audit_event.pk %}">Open full record</a></p>
+      </aside>
+    {% endif %}
+  </div>
+{% endblock %}

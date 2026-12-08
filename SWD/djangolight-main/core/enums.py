@@ -61,3 +61,4 @@ class DenyReason(models.TextChoices):
     ALREADY_INSIDE = "already_inside", "Ticket already used for entry"
     NOT_INSIDE = "not_inside", "Leave without entry"
     TICKET_CANCELLED = "ticket_cancelled", "Ticket cancelled"
+    RESERVATION_UNPAID = "reservation_unpaid", "Reservation not paid"

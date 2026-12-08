@@ -63,10 +63,6 @@
   const active = sectors.find(sector => sector.link.hasAttribute('aria-current'));
   function drawPreviews() {
     if (!active) return;
-    for (const link of document.querySelectorAll('.sector-block')) {
-      const block = active.blocks.find(item => item.first === Number(link.dataset.block));
-      if (block) drawPreview(link.querySelector('canvas'), block.rows, active.dot);
-    }
     const rows = new Map(active.blocks.flatMap(block => block.rows));
     for (const link of document.querySelectorAll('.block-row')) {
       const number = Number(link.dataset.row);
@@ -153,6 +149,15 @@
   }
 
   const standardLayout = sectors.length === 8 && sectors.every(s => Object.hasOwn(angles, s.name));
+  // Crops are windows into the overview's coordinates, not rotated seat plans.
+  const crops = {A: [242, 8, 476, 262], B: [242, 230, 476, 262],
+    C: [20, 140, 440, 220], D: [500, 140, 440, 220],
+    E: [40, 16, 480, 240], F: [440, 16, 480, 240],
+    G: [40, 244, 480, 240], H: [440, 244, 480, 240]};
+  const zoomed = standardLayout && Boolean(active);
+  const [viewX, viewY, viewWidth, viewHeight] = zoomed ? crops[active.name] : [0, 0, width, height];
+  const activeBlock = Number(canvas.dataset.activeBlock);
+  const activeRow = Number(canvas.dataset.activeRow);
   const stands = sectors.map((sector, i) => {
     const step = 360 / sectors.length;
     const [start, end] = standardLayout ? angles[sector.name] : [i * step - 90, (i + 1) * step - 90];
@@ -161,6 +166,31 @@
   });
   const concourse = ring(0, 360, -.07, 1.12);
   let hovered = null;
+
+  const crestY = 250;
+  const crestSize = 34;
+  const crests = ['home', 'away'].map((side, i) => ({
+    x: i === 0 ? 424 : 536,
+    initials: canvas.dataset[`${side}Initials`],
+    src: canvas.dataset[`${side}Crest`],
+  })).filter(({x}) => x - crestSize / 2 >= viewX && x + crestSize / 2 <= viewX + viewWidth
+    && crestY - crestSize / 2 >= viewY && crestY + crestSize / 2 <= viewY + viewHeight);
+
+  function drawCrests() {
+    for (const {x, initials, image} of crests) {
+      if (image?.naturalWidth) {
+        const scale = crestSize / Math.max(image.naturalWidth, image.naturalHeight);
+        const w = image.naturalWidth * scale, h = image.naturalHeight * scale;
+        ctx.drawImage(image, x - w / 2, crestY - h / 2, w, h);
+      } else if (initials) {
+        ctx.fillStyle = '#f0f3ea';
+        ctx.font = '800 13px system-ui';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(initials, x, crestY, crestSize);
+      }
+    }
+  }
 
   function drawPitch() {
     const x = 250, y = 137, w = 460, h = 226;
@@ -180,38 +210,58 @@
     ctx.beginPath();
     ctx.arc(480, 250, 30, 0, Math.PI * 2);
     ctx.stroke();
+    drawCrests();
   }
 
   function drawStand(stand, palette) {
     const {sector, start, end} = stand;
+    const emphasized = stand === hovered || (zoomed && sector === active);
+    const dimmed = zoomed && !emphasized;
     for (const tier of stand.tiers) {
-      ctx.fillStyle = stand === hovered ? palette.standHover : palette.stand;
+      ctx.fillStyle = emphasized ? palette.standHover : palette.stand;
       ctx.fill(tier);
-      ctx.strokeStyle = stand === hovered ? sector.color : palette.line;
-      ctx.lineWidth = stand === hovered ? 1.8 : .7;
+      ctx.strokeStyle = emphasized ? sector.color : palette.line;
+      ctx.lineWidth = emphasized ? 1.2 : .7;
       ctx.stroke(tier);
     }
     const span = (end - start - 1.4) / sector.blocks.length;
     for (const [index, block] of sector.blocks.entries()) {
+      const focusedBlock = sector === active && activeBlock === block.first;
+      ctx.globalAlpha = dimmed || (zoomed && sector === active && activeBlock && !focusedBlock) ? .28 : 1;
       const split = Math.ceil(block.rows.length / 2);
-      for (const [r, [, marks]] of block.rows.entries()) {
+      for (const [r, [number, marks]] of block.rows.entries()) {
         const outside = r >= split;
         const [inner, outer] = tiers[Number(outside)];
         const rowCount = outside ? block.rows.length - split : split;
-        const depth = inner + (outer - inner) * ((r % split + .5) / rowCount);
+        const rowSpacing = (outer - inner) / rowCount;
+        const depth = inner + rowSpacing * (r % split + .5);
+        const focusedRow = focusedBlock && activeRow === number;
+        if (focusedRow) {
+          const edge = start + .7 + index * span;
+          const halfWidth = Math.min(rowSpacing / 2, .014);
+          ctx.fillStyle = palette.currentRow;
+          ctx.fill(ring(edge, edge + span, depth - halfWidth, depth + halfWidth));
+        }
         for (let i = 0; i < marks.length; i++) {
           const angle = start + .7 + index * span + .15 + (i + .5) * (span - .3) / marks.length;
           const [x, y] = pointAt(angle, depth);
-          drawSeat(ctx, marks[i], x - .8, y - .75, 1.6, 1.5, sector.color);
+          drawSeat(ctx, marks[i], x - .8, y - .75, 1.6, 1.5, focusedRow ? palette.currentRow : sector.color);
         }
+      }
+      ctx.globalAlpha = 1;
+      if (focusedBlock) {
+        ctx.strokeStyle = '#e6ffd5';
+        ctx.lineWidth = 1.25;
+        const edge = start + .7 + index * span;
+        for (const [inner, outer] of tiers) ctx.stroke(ring(edge, edge + span, inner, outer));
       }
     }
     const [x, y] = pointAt((start + end) / 2, .495);
-    ctx.fillStyle = sector.color;
+    ctx.fillStyle = dimmed ? palette.stand : sector.color;
     ctx.beginPath();
     ctx.roundRect(x - 15, y - 11, 30, 22, 5);
     ctx.fill();
-    ctx.fillStyle = '#15211a';
+    ctx.fillStyle = dimmed ? '#b6c4b8' : '#15211a';
     ctx.font = '800 14px system-ui';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -219,17 +269,19 @@
   }
 
   function drawMap() {
-    const ratio = Math.max(1, window.devicePixelRatio || 1);
-    canvas.width = Math.round(width * ratio);
-    canvas.height = Math.round(height * ratio);
-    ctx.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
+    const ratio = Math.max(1, canvas.clientWidth / viewWidth) * (window.devicePixelRatio || 1);
+    canvas.width = Math.round(viewWidth * ratio);
+    canvas.height = Math.round(viewHeight * ratio);
+    const scaleX = canvas.width / viewWidth, scaleY = canvas.height / viewHeight;
+    ctx.setTransform(scaleX, 0, 0, scaleY, -viewX * scaleX, -viewY * scaleY);
     const palette = {
       stand: cssValue(canvas, '--map-stand'),
       standHover: cssValue(canvas, '--map-stand-hover'),
       line: cssValue(canvas, '--map-stand-line'),
+      currentRow: cssValue(canvas, '--map-current-row'),
     };
     ctx.fillStyle = cssValue(canvas, '--map-bg');
-    ctx.fillRect(0, 0, width, height);
+    ctx.fillRect(viewX, viewY, viewWidth, viewHeight);
     ctx.fillStyle = cssValue(canvas, '--map-concourse');
     ctx.fill(concourse);
     drawPitch();
@@ -238,9 +290,10 @@
 
   function standAt(event) {
     const rect = canvas.getBoundingClientRect();
-    const scale = Math.min(rect.width / width, rect.height / height);
-    const x = (event.clientX - rect.x - (rect.width - width * scale) / 2) / scale;
-    const y = (event.clientY - rect.y - (rect.height - height * scale) / 2) / scale;
+    const scale = Math.min(rect.width / viewWidth, rect.height / viewHeight);
+    const x = (event.clientX - rect.x - (rect.width - viewWidth * scale) / 2) / scale + viewX;
+    const y = (event.clientY - rect.y - (rect.height - viewHeight * scale) / 2) / scale + viewY;
+    if (x < viewX || x > viewX + viewWidth || y < viewY || y > viewY + viewHeight) return null;
     ctx.save();
     ctx.resetTransform();
     const stand = stands.find(item => ctx.isPointInPath(item.hit, x, y));
@@ -268,6 +321,12 @@
   });
   canvas.hidden = false;
   drawMap();
+  for (const crest of crests) {
+    if (!crest.src) continue;
+    crest.image = new Image();
+    crest.image.addEventListener('load', drawMap, {once: true});
+    crest.image.src = crest.src;
+  }
   window.addEventListener('resize', drawMap);
   onThemeChange(drawMap);
 })();

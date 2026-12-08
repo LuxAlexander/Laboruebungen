@@ -8,7 +8,8 @@
 {% endblock %}
 
 {% block content %}
-<h1 class="h3 mb-3">Utilisation statistics</h1>
+<h1 class="h3 mb-1">Utilisation statistics</h1>
+<p class="text-body-secondary mb-3">Completed matches only. Occupancy is tickets used divided by capacity; re-entry is counted once per ticket.</p>
 
 <form method="get" class="card card-body shadow-sm mb-4" id="statistics-filter">
   <div class="row g-2 align-items-end">
@@ -49,22 +50,22 @@
 <div class="row g-3 mb-4">
   <div class="col-6 col-md-3"><div class="card card-body"><div class="small text-body-secondary">Matches</div><div class="fs-4 fw-bold">{{ report.matches|length }}</div></div></div>
   <div class="col-6 col-md-3"><div class="card card-body"><div class="small text-body-secondary">Tickets sold</div><div class="fs-4 fw-bold">{{ report.tickets_sold }}</div></div></div>
-  <div class="col-6 col-md-3"><div class="card card-body"><div class="small text-body-secondary">Entries</div><div class="fs-4 fw-bold">{{ report.tickets_used }}</div></div></div>
-  <div class="col-6 col-md-3"><div class="card card-body"><div class="small text-body-secondary">Occupancy</div><div class="fs-4 fw-bold">{{ report.occupancy }} %</div></div></div>
+  <div class="col-6 col-md-3"><div class="card card-body"><div class="small text-body-secondary">Tickets used</div><div class="fs-4 fw-bold">{{ report.tickets_used }}</div></div></div>
+  <div class="col-6 col-md-3"><div class="card card-body"><div class="small text-body-secondary">Occupancy</div><div class="fs-4 fw-bold">{% if report.capacity %}{{ report.occupancy }} %{% else %}—{% endif %}</div></div></div>
 </div>
 
 {% if chart_rows %}
   <section class="card card-body mb-3 stats-chart" aria-labelledby="tickets-chart-title">
     <div class="d-flex flex-wrap justify-content-between gap-2 mb-2">
       <h3 class="h6 mb-0" id="tickets-chart-title">Tickets per match</h3>
-      <div class="small d-flex gap-3"><span><i class="legend-mark bar-sold"></i> Sold</span><span><i class="legend-mark bar-used"></i> Entries</span></div>
+      <div class="small d-flex gap-3"><span><i class="legend-mark bar-sold"></i> Sold</span><span><i class="legend-mark bar-used"></i> Used</span></div>
     </div>
     {% for row in chart_rows %}
       <div class="chart-row">
         <div class="chart-label">{{ row.stats.match }}<small class="text-body-secondary">{{ row.stats.match.kickoff|date:"d.m.Y" }}</small></div>
         <div>
           <div class="bar-line" title="{{ row.stats.match }}: {{ row.stats.tickets_sold }} sold"><span class="bar bar-sold" style="--width: {{ row.sold_width }}"></span><span class="bar-value">{{ row.stats.tickets_sold }}</span></div>
-          <div class="bar-line" title="{{ row.stats.match }}: {{ row.stats.tickets_used }} entries"><span class="bar bar-used" style="--width: {{ row.used_width }}"></span><span class="bar-value">{{ row.stats.tickets_used }}</span></div>
+          <div class="bar-line" title="{{ row.stats.match }}: {{ row.stats.tickets_used }} tickets used"><span class="bar bar-used" style="--width: {{ row.used_width }}"></span><span class="bar-value">{{ row.stats.tickets_used }}</span></div>
         </div>
       </div>
     {% endfor %}
@@ -75,23 +76,28 @@
     {% for row in chart_rows %}
       <div class="chart-row">
         <div class="chart-label">{{ row.stats.match }}<small class="text-body-secondary">{{ row.stats.match.kickoff|date:"d.m.Y" }}</small></div>
-        <div class="bar-line" title="{{ row.stats.match }}: {{ row.stats.occupancy }} % of {{ row.stats.capacity }} seats"><span class="bar bar-sold" style="--width: {{ row.occupancy_width }}"></span><span class="bar-value">{{ row.stats.occupancy }} %</span></div>
+        {% if row.stats.capacity %}
+          <div class="bar-line" title="{{ row.stats.match }}: {{ row.stats.occupancy }} % of {{ row.stats.capacity }} seats"><span class="bar bar-sold" style="--width: {{ row.occupancy_width }}"></span><span class="bar-value">{{ row.stats.occupancy }} %</span></div>
+        {% else %}
+          <div class="text-body-secondary small">Capacity unavailable</div>
+        {% endif %}
       </div>
     {% endfor %}
   </section>
 {% endif %}
 
+<h3 class="h6">Per-match breakdown</h3>
 <div class="table-responsive">
 <table class="table table-sm align-middle">
-  <thead><tr><th>Match</th><th>Competition</th><th>Kickoff</th><th class="text-end">Sold</th><th class="text-end">Used</th><th class="text-end">Occupancy</th></tr></thead>
+  <thead><tr><th>Match</th><th>Competition</th><th>Kickoff</th><th class="text-end">Sold</th><th class="text-end">Used</th><th class="text-end">Capacity</th><th class="text-end">Occupancy</th></tr></thead>
   <tbody>
     {% for m in report.matches %}
       <tr>
         <td>{{ m.match }}</td><td>{{ m.match.competition_name }}</td><td>{{ m.match.kickoff|date:"d.m.Y H:i" }}</td>
-        <td class="text-end">{{ m.tickets_sold }}</td><td class="text-end">{{ m.tickets_used }}</td><td class="text-end">{{ m.occupancy }} %</td>
+        <td class="text-end">{{ m.tickets_sold }}</td><td class="text-end">{{ m.tickets_used }}</td><td class="text-end">{{ m.capacity }}</td><td class="text-end">{% if m.capacity %}{{ m.occupancy }} %{% else %}—{% endif %}</td>
       </tr>
     {% empty %}
-      <tr><td colspan="6" class="text-body-secondary">No conducted matches in this period.</td></tr>
+      <tr><td colspan="7" class="text-body-secondary">No conducted matches in this period.</td></tr>
     {% endfor %}
   </tbody>
 </table>
