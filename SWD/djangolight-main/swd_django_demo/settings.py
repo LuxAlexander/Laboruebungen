@@ -110,11 +110,12 @@ DATABASES = {
 # create/update/delete events (core/event_log.py); test runs must not fill the file
 EVENT_LOG_FILE = BASE_DIR / "logs" / "events.log"
 if sys.argv[1:2] == ["test"]:
-    _event_handler = {"class": "logging.NullHandler"}
+    _event_handler = _access_handler = {"class": "logging.NullHandler"}
 else:
     EVENT_LOG_FILE.parent.mkdir(exist_ok=True)
     _event_handler = {"class": "logging.FileHandler", "filename": EVENT_LOG_FILE, "encoding": "utf-8",
                       "delay": True, "formatter": "verbose"}
+    _access_handler = {**_event_handler, "filename": EVENT_LOG_FILE.with_name("access.log")}
 
 LOGGING = {
     "version": 1,
@@ -134,6 +135,7 @@ LOGGING = {
             "formatter": "verbose",
         },
         "events-file": _event_handler,
+        "access-file": _access_handler,
         # Add other handlers as needed for your project
     },
     "loggers": {
@@ -144,6 +146,10 @@ LOGGING = {
         # Configure custom logger for the app
         "orders": {
             "handlers": ["console-verbose"],
+            "level": "DEBUG",
+        },
+        "access": {
+            "handlers": ["console-verbose", "access-file"],
             "level": "DEBUG",
         },
         "events": {

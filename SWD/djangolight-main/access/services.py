@@ -1,4 +1,3 @@
-import logging
 from typing import Optional
 
 from django.db import transaction
@@ -7,9 +6,8 @@ from django.utils import timezone
 from core.domain import EntryResult, MatchInfo, TicketInfo, normalize_ticket_number
 from core.enums import AccessAction, DenyReason, TicketStatus, TicketType
 from core.interfaces import MatchCatalog, SecurityAlerts, Statistics, Tickets
+from access.logging import logger
 from access.models import AccessLog, SecurityAlert, TicketUsage
-
-logger = logging.getLogger(__name__)
 
 
 class _Denied(Exception):
@@ -46,6 +44,7 @@ class AccessService:
 
     def enter(self, ticket_number: str, gate_id: int) -> EntryResult:
         number = normalize_ticket_number(ticket_number)
+        logger.debug(f"enter(ticket={number}, gate={gate_id})")
         try:
             with transaction.atomic():
                 match, ticket = self._load(number, gate_id)
@@ -62,11 +61,13 @@ class AccessService:
         except _Denied as denied:
             return self._deny(number, gate_id, AccessAction.ENTER, denied)
 
+        logger.info(f"entry granted: ticket {number} at gate {gate_id}, match {match.id}")
         return EntryResult(granted=True, message="Welcome! Entry granted." if first_entry else "Welcome back!",
                            ticket_number=number, match_id=match.id, seat_label=ticket.seat.label)
 
     def leave(self, ticket_number: str, gate_id: int) -> EntryResult:
         number = normalize_ticket_number(ticket_number)
+        logger.debug(f"leave(ticket={number}, gate={gate_id})")
         try:
             with transaction.atomic():
                 match, ticket = self._load(number, gate_id)
@@ -80,6 +81,7 @@ class AccessService:
         except _Denied as denied:
             return self._deny(number, gate_id, AccessAction.LEAVE, denied)
 
+        logger.info(f"exit registered: ticket {number} at gate {gate_id}, match {match.id}")
         return EntryResult(granted=True, message="Exit registered. You can re-enter with the same ticket.",
                            ticket_number=number, match_id=match.id, seat_label=ticket.seat.label)
 
@@ -105,6 +107,7 @@ class AccessService:
     def _deny(self, number: str, gate_id: int, action: AccessAction, denied: _Denied) -> EntryResult:
         match_id = denied.match.id if denied.match else None
         self._log(number, gate_id, action, False, denied.match, denied.ticket, denied.reason)
+        logger.warning(f"{action.value} denied: ticket {number} at gate {gate_id}, reason {denied.reason.value}")
         if denied.reason == DenyReason.ALREADY_INSIDE:
             attempts = AccessLog.objects.filter(ticket_number=number, match_id=match_id,
                                                 reason=DenyReason.ALREADY_INSIDE).count()
