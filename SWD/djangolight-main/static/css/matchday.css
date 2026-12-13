@@ -116,3 +116,6 @@
   .block-rows { grid-template-columns: minmax(0, 1fr); }
   .sector-blocks { grid-template-columns: repeat(auto-fit, minmax(min(112px, 100%), 1fr)); }
 }
+.seat-feedback { margin: 0; padding: 0 .85rem; min-height: 1.4rem; font-size: .8rem; color: var(--muted); }
+.seat-feedback[data-error] { color: #b3202a; font-weight: 650; }
+[data-bs-theme="dark"] .seat-feedback[data-error] { color: #ff8a8a; }

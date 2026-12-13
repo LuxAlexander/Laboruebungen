@@ -3,7 +3,7 @@
 {% block title %}{{ match }} · FC ITS Ticketing{% endblock %}
 {% block head %}
   {# Bump the map asset version when changing its markup or static files together. #}
-  {% with map_version='stadium-zoom-2' %}
+  {% with map_version='stadium-zoom-3' %}
     <link href="{% static 'css/matchday.css' %}?v={{ map_version }}" rel="stylesheet">
     <script src="{% static 'js/matchday.js' %}?v={{ map_version }}" defer></script>
   {% endwith %}
@@ -21,7 +21,7 @@
         <div class="matchday-muted">{{ match.stadium_name }} · {{ match.kickoff|date:"D d.m.Y H:i" }}</div>
       </div>
     </div>
-    <a class="matchday-cta" href="{% url 'orders:basket_overview' %}">View basket <span>{{ selected_ids|length }}</span></a>
+    <a class="matchday-cta" href="{% url 'orders:basket_overview' %}">View basket <span data-basket-count>{{ selected_ids|length }}</span></a>
   </header>
 
   <div class="matchday-workbench">
@@ -32,7 +32,7 @@
           <a class="sector-link" href="?sector={{ s.sector.id }}" data-sector-id="{{ s.sector.id }}"
              data-sector="{{ s.sector.name }}" {% if sector.sector.id == s.sector.id %}aria-current="location"{% endif %}>
             <span class="sector-mark" aria-hidden="true">{{ s.sector.name }}</span>
-            <span>Sector {{ s.sector.name }}<small>{{ s.free }} available</small></span>
+            <span>Sector {{ s.sector.name }}<small><span data-sector-free>{{ s.free }}</span> available</small></span>
             <strong>€{{ s.price|floatformat:2 }}</strong>
           </a>
         {% empty %}<p class="matchday-muted">No seats are configured.</p>{% endfor %}
@@ -48,7 +48,7 @@
       </nav>
 
       <header class="seating-header">
-        {% if row %}<h2 id="seating-title">Sector {{ sector.sector.name }} · Row {{ row.number }}</h2><p>{{ row.free }} available · €{{ sector.price|floatformat:2 }} per seat</p>
+        {% if row %}<h2 id="seating-title">Sector {{ sector.sector.name }} · Row {{ row.number }}</h2><p><span data-row-free>{{ row.free }}</span> available · €{{ sector.price|floatformat:2 }} per seat</p>
         {% elif row_block %}<h2 id="seating-title">Choose a row</h2><p>Sector {{ sector.sector.name }} · Rows {{ row_block.first }}–{{ row_block.last }}</p>
         {% elif sector %}<h2 id="seating-title">Choose a block in sector {{ sector.sector.name }}</h2><p>Open a block to see its rows · €{{ sector.price|floatformat:2 }} per seat</p>
         {% else %}<h2 id="seating-title">Choose a sector</h2><p>Select a stand on the map or use the price list. The map is schematic.</p>{% endif %}
@@ -64,7 +64,7 @@
       {% endif %}
 
       {% if row %}
-        <form class="numbered-seats seating-surface" method="post" action="{% url 'orders:add_seat' %}">
+        <form class="numbered-seats seating-surface" method="post" action="{% url 'orders:add_seat' %}" data-row="{{ row.number }}">
           {% csrf_token %}<input type="hidden" name="match_id" value="{{ match.id }}">
           {% for seat in row.seats %}
             <button type="submit" class="matchday-seat" name="seat_id" value="{{ seat.id }}"
@@ -72,6 +72,7 @@
                     {% if seat.state == 'sold' or seat.state == 'reserved' %}disabled{% endif %}>{{ seat.number }}{% if seat.state == 'sold' %}<span aria-hidden="true">×</span>{% endif %}</button>
           {% endfor %}
         </form>
+        <p class="seat-feedback" role="status" aria-live="polite"></p>
       {% elif row_block %}
         <p class="pitch-note">Front · row {{ row_block.first }}</p>
         <div class="block-rows seating-surface">

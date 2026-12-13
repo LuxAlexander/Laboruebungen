@@ -3,7 +3,7 @@ from decimal import Decimal, InvalidOperation
 from dependency_injector.wiring import Provide, inject
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.http import Http404, HttpRequest, HttpResponse
+from django.http import Http404, HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
@@ -118,19 +118,31 @@ def add_seat(request: HttpRequest, catalog: MatchCatalog = Provide["match_catalo
         raise Http404("Seat does not exist for this stadium")
     seat = seats[0]
 
+    # the seat buttons send this with fetch and update the page themselves, so the scroll position is kept
+    wants_json = "application/json" in request.headers.get("Accept", "")
     basket = Basket.load(request.session)
     if basket.reservation_id is not None:
-        messages.info(request, 'Finish payment for your reservation or clear the current selection first.')
+        message = 'Finish payment for your reservation or clear the current selection first.'
+        if wants_json:
+            return JsonResponse({"redirect": reverse('orders:basket_overview'), "message": message})
+        messages.info(request, message)
         return redirect('orders:basket_overview')
+    state, error = "available", None
     if basket.match_id == match.id and seat.id in basket.seat_ids:  # second click deselects the seat
         basket.remove(seat.id)
     elif seat.id in tickets.taken_seat_ids(match, seat.sector_id):
-        messages.error(request, f"Seat {seat.label} is not available any more.")
+        state, error = "sold", f"Seat {seat.label} is not available any more."
     else:
         try:
             basket.add(match.id, seat.id)
+            state = "selected"
         except TicketingError as e:
-            messages.error(request, str(e))
+            error = str(e)
+    if wants_json:
+        count = len(basket) if basket.match_id == match.id else 0
+        return JsonResponse({"seat_id": seat.id, "state": state, "error": error, "count": count})
+    if error:
+        messages.error(request, error)
     return redirect(reverse("orders:match_detail", args=[match.id], query={"sector": sector.id, "row": seat.row}))
 
 

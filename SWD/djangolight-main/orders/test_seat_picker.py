@@ -80,3 +80,32 @@ class TestSeatPicker(TestCase):
 
         self.assertContains(response, 'data-seat="50" data-state="selected"')
         self.assertContains(response, "Sector A · Row 42")
+
+    def pick(self, seat):
+        return self.client.post(reverse("orders:add_seat"), {"match_id": self.match.pk, "seat_id": seat.pk},
+                                HTTP_ACCEPT="application/json")
+
+    def test_seat_buttons_get_json_so_the_page_does_not_reload(self):
+        seat = Seat.objects.get(sector=self.sector, row=2, number=7)
+
+        added = self.pick(seat)
+        self.assertEqual(added.json(), {"seat_id": seat.pk, "state": "selected", "error": None, "count": 1})
+        removed = self.pick(seat)  # second click deselects
+        self.assertEqual(removed.json(), {"seat_id": seat.pk, "state": "available", "error": None, "count": 0})
+
+    def test_json_reports_the_ticket_limit_and_sold_seats_without_flash_messages(self):
+        seats = list(Seat.objects.filter(sector=self.sector, row=3).order_by("number")[:6])
+        for seat in seats[:4]:
+            self.pick(seat)
+        over_limit = self.pick(seats[4]).json()
+        self.assertEqual((over_limit["state"], over_limit["count"]), ("available", 4))
+        self.assertTrue(over_limit["error"])
+
+        Ticket.objects.create(number="TCK-SOLD01", type="single", status="sold", match=self.match, seat=seats[5],
+                              price=45)
+        sold = self.pick(seats[5]).json()
+        self.assertEqual(sold["state"], "sold")
+        self.assertIn("not available", sold["error"])
+
+        page = self.client.get(self.url, {"sector": self.sector.pk, "row": 3})
+        self.assertNotContains(page, "alert-danger")  # errors were shown next to the seats, not kept for later

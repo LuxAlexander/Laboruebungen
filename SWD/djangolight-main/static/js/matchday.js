@@ -108,11 +108,80 @@
     setRows(form.dataset.activeRow);
     sectorInput.addEventListener('change', () => setRows());
     rowInput.addEventListener('change', setSeats);
+    details.addEventListener('seats-changed', () => setRows(rowInput.value));
     details.hidden = false;
   }
 
   const details = document.querySelector('#direct-picker');
   if (details) setUpPicker(details);
+
+  // Seat buttons: add or remove the seat in the background, so the page keeps its scroll position.
+  // If the request fails, the form is sent the normal way (with a page reload).
+  let redrawMap = () => {};
+  const seatForm = document.querySelector('form.numbered-seats');
+  if (seatForm && window.fetch) {
+    const feedback = document.querySelector('.seat-feedback');
+    const rowNumber = Number(seatForm.dataset.row);
+    const marks = {available: 'a', selected: 'p', sold: 's'};
+    let plainSubmit = false;
+    let queue = Promise.resolve();
+
+    const setCount = (element, value) => { if (element) element.textContent = value; };
+    const setFeedback = (text, error) => {
+      if (!feedback) return;
+      feedback.textContent = text;
+      feedback.toggleAttribute('data-error', error);
+    };
+    // keeps the data of the map and the direct picker in step with the buttons
+    const markSeat = (number, mark) => {
+      const row = active?.blocks.flatMap(block => block.rows).find(([n]) => n === rowNumber);
+      if (row) row[1] = row[1].slice(0, number - 1) + mark + row[1].slice(number);
+    };
+
+    async function toggleSeat(button) {
+      const body = new FormData(seatForm);
+      body.set('seat_id', button.value);
+      const response = await fetch(seatForm.action, {method: 'POST', body, headers: {Accept: 'application/json'}});
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const result = await response.json();
+      if (result.redirect) {
+        window.location.assign(result.redirect);
+        return;
+      }
+      const number = Number(button.dataset.seat);
+      const previous = button.dataset.state;
+      button.dataset.state = result.state;
+      button.setAttribute('aria-label', `Seat ${number}, ${result.state}`);
+      if (result.state === 'sold') {
+        button.disabled = true;
+        button.insertAdjacentHTML('beforeend', '<span aria-hidden="true">×</span>');
+      }
+      const freeChange = (result.state === 'available') - (previous === 'available');
+      for (const element of document.querySelectorAll('[data-row-free], .sector-link[aria-current] [data-sector-free]')) {
+        setCount(element, Number(element.textContent) + freeChange);
+      }
+      for (const element of document.querySelectorAll('[data-basket-count], #basket-count')) {
+        setCount(element, result.count);
+      }
+      markSeat(number, marks[result.state]);
+      redrawMap();
+      if (details) details.dispatchEvent(new Event('seats-changed'));
+      const seats = `${result.count} seat${result.count === 1 ? '' : 's'} in your basket.`;
+      if (result.error) setFeedback(result.error, true);
+      else setFeedback(`Seat ${number} ${result.state === 'selected' ? 'added' : 'removed'}. ${seats}`, false);
+    }
+
+    seatForm.addEventListener('submit', event => {
+      const button = event.submitter;
+      if (plainSubmit || !button || button.name !== 'seat_id') return;
+      event.preventDefault();
+      // one request at a time, in the order of the clicks
+      queue = queue.then(() => toggleSeat(button)).catch(() => {
+        plainSubmit = true;
+        seatForm.requestSubmit(button);
+      });
+    });
+  }
 
   const canvas = document.querySelector('#stadium-map');
   if (!canvas) return;
@@ -320,6 +389,7 @@
     if (stand) window.location.assign(stand.sector.link.href);
   });
   canvas.hidden = false;
+  redrawMap = drawMap;
   drawMap();
   for (const crest of crests) {
     if (!crest.src) continue;
